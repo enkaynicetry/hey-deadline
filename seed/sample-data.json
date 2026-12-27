@@ -1,0 +1,27 @@
+{
+  "user": { "email": "demo@hey-deadline.test", "password": "hey-deadline-demo", "name": "Minh Anh" },
+  "slots": [
+    { "title": "Cloud Computing", "category": "STUDY", "dayOfWeek": 1, "startTime": "07:30", "endTime": "10:45" },
+    { "title": "Cơ sở dữ liệu", "category": "STUDY", "dayOfWeek": 1, "startTime": "13:00", "endTime": "15:15" },
+    { "title": "Mạng máy tính", "category": "STUDY", "dayOfWeek": 2, "startTime": "07:30", "endTime": "09:45" },
+    { "title": "Làm thêm quán cà phê", "category": "LIFE", "dayOfWeek": 2, "startTime": "17:30", "endTime": "21:30" },
+    { "title": "Lập trình Windows", "category": "STUDY", "dayOfWeek": 3, "startTime": "12:30", "endTime": "15:45" },
+    { "title": "Đá bóng", "category": "LIFE", "dayOfWeek": 3, "startTime": "17:30", "endTime": "19:00" },
+    { "title": "Tiếng Anh 3", "category": "STUDY", "dayOfWeek": 4, "startTime": "09:00", "endTime": "11:15" },
+    { "title": "Làm thêm quán cà phê", "category": "LIFE", "dayOfWeek": 4, "startTime": "17:30", "endTime": "21:30" },
+    { "title": "Thực hành CSDL", "category": "STUDY", "dayOfWeek": 5, "startTime": "07:30", "endTime": "10:45" },
+    { "title": "Làm thêm quán cà phê", "category": "LIFE", "dayOfWeek": 6, "startTime": "08:00", "endTime": "12:00" },
+    { "title": "Về nhà ăn cơm", "category": "LIFE", "dayOfWeek": 7, "startTime": "10:30", "endTime": "14:00" }
+  ],
+  "tasks": [
+    { "title": "Làm slide báo cáo Cloud", "subject": "Cloud Computing", "durationMin": 150, "priority": "HIGH", "deadlineInDays": 3, "time": "22:00", "important": true },
+    { "title": "Bài tập chuẩn hóa 3NF", "subject": "Cơ sở dữ liệu", "durationMin": 90, "priority": "MEDIUM", "deadlineInDays": 1, "time": "23:59", "important": false },
+    { "title": "Ôn trắc nghiệm mạng, chương 3–4", "subject": "Mạng máy tính", "durationMin": 120, "priority": "HIGH", "deadlineInDays": 4, "time": "21:00", "important": true },
+    { "title": "Viết form đăng nhập C#", "subject": "Lập trình Windows", "durationMin": 180, "priority": "MEDIUM", "deadlineInDays": 5, "time": "23:59", "important": false },
+    { "title": "Quay video nói 2 phút", "subject": "Tiếng Anh 3", "durationMin": 60, "priority": "MEDIUM", "deadlineInDays": 2, "time": "23:59", "important": false },
+    { "title": "Đọc chương Virtualization", "subject": "Cloud Computing", "durationMin": 90, "priority": "LOW", "deadlineInDays": 6, "time": "22:00", "important": false },
+    { "title": "Đóng tiền trọ", "subject": "Sinh hoạt", "durationMin": 30, "priority": "HIGH", "deadlineInDays": 1, "time": "20:00", "important": true },
+    { "title": "Tổng vệ sinh phòng", "subject": "Sinh hoạt", "durationMin": 60, "priority": "LOW", "deadlineInDays": 6, "time": "20:00", "important": false }
+  ],
+  "documents": [{ "file": "De-cuong-on-tap-Cloud-Computing.md", "subject": "Cloud Computing" }]
+}

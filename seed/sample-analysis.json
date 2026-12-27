@@ -1,0 +1,20 @@
+{
+  "summary": [
+    "Điện toán đám mây cung cấp tài nguyên máy tính qua mạng và tính tiền theo mức sử dụng.",
+    "Năm đặc điểm chính: tự phục vụ, truy cập qua mạng, gộp tài nguyên, co giãn nhanh, đo lường được.",
+    "IaaS cho thuê hạ tầng, PaaS lo nền tảng, SaaS là phần mềm dùng ngay, FaaS chạy từng hàm theo sự kiện.",
+    "Hypervisor loại 1 chạy thẳng trên phần cứng; loại 2 chạy trên một hệ điều hành có sẵn.",
+    "Presigned URL cho phép tải file lên S3 trong thời gian ngắn mà bucket vẫn private."
+  ],
+  "quiz": [
+    { "question": "AWS Lambda thuộc mô hình dịch vụ nào?", "options": ["IaaS", "PaaS", "SaaS", "FaaS"], "answer": 3, "explain": "Lambda chạy từng hàm khi có sự kiện, bạn không quản lý máy chủ." },
+    { "question": "Hypervisor nào chạy thẳng trên phần cứng?", "options": ["VirtualBox", "VMware ESXi", "VMware Workstation", "Không có loại nào"], "answer": 1, "explain": "ESXi là hypervisor loại 1. VirtualBox và Workstation cần hệ điều hành bên dưới." },
+    { "question": "Presigned URL dùng để làm gì?", "options": ["Mở public cả bucket", "Tăng tốc database", "Cho phép tải file trong thời gian ngắn", "Mã hóa mật khẩu"], "answer": 2, "explain": "Link có chữ ký và thời hạn, nên bucket không cần mở public." },
+    { "question": "Khi dùng Amazon EC2, ai chịu trách nhiệm cập nhật hệ điều hành của máy ảo?", "options": ["Người dùng", "AWS", "Nhà mạng", "Không ai"], "answer": 0, "explain": "EC2 là IaaS: AWS lo phần cứng và ảo hóa, người dùng lo từ hệ điều hành trở lên." },
+    { "question": "Đặc điểm nào cho phép tăng giảm tài nguyên theo tải?", "options": ["Đo lường được", "Co giãn nhanh", "Gộp tài nguyên", "Truy cập qua mạng"], "answer": 1, "explain": "Co giãn nhanh (rapid elasticity) giúp tăng khi đông người dùng và giảm khi vắng." }
+  ],
+  "tasks": [
+    { "title": "Nộp bài tóm tắt chương Ảo hóa", "durationMin": 90, "priority": "MEDIUM", "deadlineInDays": 3, "time": "23:59" },
+    { "title": "Ôn kiểm tra trắc nghiệm giữa kỳ", "durationMin": 120, "priority": "HIGH", "deadlineInDays": 5, "time": "09:00" }
+  ]
+}
