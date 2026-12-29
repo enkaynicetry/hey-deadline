@@ -2,6 +2,8 @@
 import { api } from './api.js';
 import { h, icon, iconBtn, toast, busy, openDialog, field, chips, moveRow, DAYS, PRIORITY, today, nowVN, addDays, mondayOf, mins, hhmm, dm, dow, dur, dayName, timeLeft } from './ui.js';
 import { taskDialog } from './tasks.js';
+import { checkinBanner, openCheckinDialog } from './checkin.js';
+import { openTimetableDialog } from './timetable.js';
 
 const START = 420; // 07:00
 const END = 1350; // 22:30
@@ -16,8 +18,12 @@ export async function calendarPage(box, { refreshBadge }) {
   let advice = null;
 
   async function load() {
-    const [week, tasks] = await Promise.all([api.get('/schedule?from=' + from), api.get('/tasks')]);
-    draw(week, tasks);
+    const [week, tasks, pending] = await Promise.all([
+      api.get('/schedule?from=' + from),
+      api.get('/tasks'),
+      api.get('/checkin').catch(() => []),
+    ]);
+    draw(week, tasks, pending);
     effect = {};
     refreshBadge().catch(() => {});
   }
@@ -28,7 +34,8 @@ export async function calendarPage(box, { refreshBadge }) {
     return load().catch((e) => toast(e.message, true));
   };
 
-  function draw(week, tasks) {
+  function draw(week, tasks, pending = []) {
+    const pendingById = new Map(pending.map((p) => [p.id, p]));
     const waiting = tasks.filter((t) => t.status === 'TODO').sort((a, b) => a.deadline.localeCompare(b.deadline));
     const need = waiting.reduce((s, t) => s + t.durationMin, 0);
     const isNow = from === mondayOf(today());
@@ -38,6 +45,15 @@ export async function calendarPage(box, { refreshBadge }) {
       ? `${waiting.length} việc chưa có giờ làm, cần ${dur(need)}. ${week.freeMin ? `Tuần này còn trống khoảng ${free} giờ.` : ''}`
       : `Mọi việc đã có giờ làm.${week.freeMin ? ` Tuần này còn trống khoảng ${free} giờ.` : ''}`;
 
+    const handleCheckinDone = async (summary) => {
+      if (summary.rescheduled.length) {
+        effect = { moved: new Set(summary.rescheduled.map((c) => c.taskId)) };
+        const late = summary.rescheduled.some((c) => c.isOverdue);
+        notice = { bad: late, title: `Đã xếp lại giờ mới cho ${summary.rescheduled.length} việc`, rows: summary.rescheduled.map(moveRow) };
+      }
+      await load();
+    };
+
     const auto = h('button', { className: 'btn' + (waiting.length ? ' primary' : ''), onclick: () => busy(auto, 'Đang xếp…', async () => {
       const r = await api.post('/schedule/auto');
       effect = { drop: true };
@@ -46,6 +62,16 @@ export async function calendarPage(box, { refreshBadge }) {
       toast(r.blocks.length ? `Đã xếp ${r.blocks.length} việc vào lịch` : 'Không có việc nào cần xếp');
       await load();
     }) }, icon('calendar'), waiting.length ? 'Xếp lịch cho tôi' : 'Xếp lại từ đầu');
+
+    const importTkb = h('button', { className: 'btn', onclick: () => openTimetableDialog({
+      onSaved: async (res) => {
+        if (res.changes?.length) {
+          effect = { moved: new Set(res.changes.map((c) => c.taskId)) };
+          notice = { bad: res.changes.some((c) => c.isOverdue), title: `Đã dời ${res.changes.length} việc sau khi nhập TKB`, rows: res.changes.map(moveRow) };
+        }
+        await load();
+      },
+    }) }, icon('image', 18), 'Nhập TKB từ ảnh');
 
     box.replaceChildren(
       h('div', { className: 'head' },
@@ -57,11 +83,13 @@ export async function calendarPage(box, { refreshBadge }) {
             !isNow && h('button', { className: 'btn slim', onclick: () => go(mondayOf(today())) }, 'Về tuần này')),
           h('p', {}, sentence)),
         h('div', { className: 'acts' },
+          importTkb,
           h('button', { className: 'btn urgent', onclick: () => busyDialog({ mode: 'urgent', date: picked < today() ? today() : picked }) }, icon('bolt'), 'Có lịch đột xuất'),
           auto)),
+      pending.length > 0 ? checkinBanner(pending, { onStart: () => openCheckinDialog(pending, { onDone: handleCheckinDone }) }) : '',
       notice ? noticeBox() : '',
       h('div', { className: 'cal' },
-        h('div', {}, weekGrid(week, tasks), legend()),
+        h('div', {}, weekGrid(week, tasks, pendingById, handleCheckinDone), legend()),
         h('aside', { className: 'rail' }, waitingPanel(waiting), advicePanel())));
   }
 
@@ -72,7 +100,7 @@ export async function calendarPage(box, { refreshBadge }) {
       h('ul', {}, notice.rows));
   }
 
-  function weekGrid(week, tasks) {
+  function weekGrid(week, tasks, pendingById, handleCheckinDone) {
     const byId = new Map(tasks.map((t) => [t.id, t]));
     const now = nowVN();
     const pick = (date) => {
@@ -101,7 +129,10 @@ export async function calendarPage(box, { refreshBadge }) {
         busyDialog({ mode: past ? 'weekly' : 'urgent', date: d.date, start: Math.min(at, END - 60) });
       } },
         slots.map((s) => event(s, s.category, { onclick: () => slotDialog(s) })),
-        blocks.map((b) => event(b, `${b.priority}${b.isOverdue ? ' late' : ''}${b.status === 'DONE' ? ' done' : ''}${effect.drop && b.status !== 'DONE' ? ' drop' : ''}${effect.moved?.has(b.taskId) ? ' moved' : ''}`, { i: n++, onclick: () => blockDialog(b, byId.get(b.taskId)) })));
+        blocks.map((b) => {
+          const pendingItem = pendingById.get(b.id);
+          return event(b, `${b.priority}${b.isOverdue ? ' late' : ''}${b.status === 'DONE' ? ' done' : ''}${pendingItem ? ' need-ck' : ''}${effect.drop && b.status !== 'DONE' ? ' drop' : ''}${effect.moved?.has(b.taskId) ? ' moved' : ''}`, { i: n++, onclick: () => blockDialog(b, byId.get(b.taskId), pendingItem, handleCheckinDone) });
+        }));
       const m = mins(now.slice(11));
       if (d.date === today() && m >= START && m <= END) col.append(h('div', { className: 'now', style: { top: `calc(var(--h) * ${(m - START) / 60})` } }));
       return col;
@@ -135,22 +166,35 @@ export async function calendarPage(box, { refreshBadge }) {
     const list = h('div', {});
     const ask = h('button', { className: 'btn slim', onclick: () => busy(ask, 'Đang đọc lịch…', async () => { advice = await api.post('/schedule/ai-advice', { from }); fill(); }) }, 'Góp ý');
     const fill = () => list.replaceChildren(advice
-      ? h('div', {}, h('ul', { className: 'tips' }, advice.tips.map((t) => h('li', {}, t))), advice.source === 'sample' && h('p', { className: 'small muted', style: { 'margin-top': '10px' } }, 'Bản mẫu, tính từ lịch của bạn. Chưa nối Gemini.'))
+      ? h('div', {},
+          h('ul', { className: 'tips' }, advice.tips.map((t) => h('li', {}, t))),
+          advice.source === 'sample'
+            ? h('p', { className: 'small muted', style: { 'margin-top': '10px' } }, 'Bản mẫu, tính từ lịch của bạn (chưa nối API key).')
+            : h('p', { className: 'small muted', style: { 'margin-top': '10px' } }, `Góp ý bởi AI (${advice.source === 'groq' ? 'Groq' : 'Gemini'}).`))
       : h('p', { className: 'small muted' }, 'Xem tuần này có ngày nào quá tải không.'));
     fill();
     return h('section', { className: 'panel' }, h('header', {}, h('h2', {}, 'Góp ý lịch'), ask), list);
   }
 
   // ---------- Hộp thoại ----------
-  function blockDialog(b, t) {
+  function blockDialog(b, t, pendingItem, handleCheckinDone) {
+    if (!t) return;
     const done = t.status === 'DONE';
     const d = openDialog({
       title: b.title,
-      body: h('dl', { className: 'facts' },
-        [['Giờ làm', `${b.startTime}–${b.endTime}, ${dayName(b.date).toLowerCase()}`], ['Hạn chót', `${t.deadline.slice(11)}, ${dayName(t.deadline.slice(0, 10)).toLowerCase()} (${timeLeft(t.deadline).toLowerCase()})`], ['Môn', t.subject || 'Khác'], ['Mức', PRIORITY[t.priority]]].flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
-      submit: done ? 'Chưa xong' : 'Đánh dấu xong',
+      body: [
+        h('dl', { className: 'facts' },
+          [['Giờ làm', `${b.startTime}–${b.endTime}, ${dayName(b.date).toLowerCase()}`], ['Hạn chót', `${t.deadline.slice(11)}, ${dayName(t.deadline.slice(0, 10)).toLowerCase()} (${timeLeft(t.deadline).toLowerCase()})`], ['Môn', t.subject || 'Khác'], ['Mức', PRIORITY[t.priority]]].flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
+        pendingItem && h('p', { className: 'small ck-hint' }, 'Buổi này đã qua giờ. Bạn nên đánh dấu kết quả (Xong / Làm dở / Chưa làm) để app tự xếp lại nếu cần.'),
+      ],
+      submit: pendingItem ? 'Đánh dấu kết quả' : done ? 'Chưa xong' : 'Đánh dấu xong',
       extra: h('button', { type: 'button', className: 'btn push', onclick: () => { d.close(); taskDialog({ task: t, onSaved: load }); } }, 'Sửa'),
       onSubmit: async () => {
+        if (pendingItem) {
+          d.close();
+          openCheckinDialog([pendingItem], { onDone: handleCheckinDone });
+          return;
+        }
         await api.patch('/tasks/' + t.id, { status: done ? 'TODO' : 'DONE' });
         toast(done ? 'Đã mở lại việc này' : 'Đã xong 1 việc');
         await load();

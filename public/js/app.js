@@ -42,6 +42,7 @@ async function refreshBadge() {
 
 function enter(u) {
   user = u;
+  if (!location.hash) history.replaceState(null, '', '#lich');
   main = h('main', { tabIndex: -1 });
   nav = h('nav', { className: 'nav', 'aria-label': 'Chính' },
     h('div', { className: 'brand' }, h('i', { 'aria-hidden': 'true' }), 'Hey! Deadline'),

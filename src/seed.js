@@ -11,15 +11,28 @@ const demoLogin = { email: data.user.email, password: data.user.password };
 async function seed() {
   const { auth, db, storage } = require('./adapters');
   const user = await auth.login(demoLogin).then((x) => x.user, async () => (await auth.register(data.user)).user);
-  for (const kind of ['slot', 'task', 'block', 'doc']) {
+  for (const kind of ['slot', 'task', 'block', 'doc', 'log']) {
     const old = await db.list(user.id, kind);
     if (kind === 'doc') await Promise.all(old.map((d) => storage.remove(d.fileKey)));
     await db.remove(user.id, kind, ...old.map((x) => x.id));
   }
   const today = nowVN().slice(0, 10);
+  const yesterday = addDays(today, -1);
   const own = (x) => ({ id: randomUUID(), userId: user.id, ...x });
   await db.put('slot', ...data.slots.map((s) => own({ ...s, isRecurring: true })));
-  await db.put('task', ...data.tasks.map(({ deadlineInDays, time, ...t }) => own({ ...t, deadline: `${addDays(today, deadlineInDays)}T${time}`, status: 'TODO' })));
+  const tasks = data.tasks.map(({ deadlineInDays, time, ...t }) => own({ ...t, deadline: `${addDays(today, deadlineInDays)}T${time}`, status: 'TODO' }));
+  await db.put('task', ...tasks);
+
+  // Tạo sẵn 2 buổi học đã qua giờ từ hôm qua để tài khoản demo thấy ngay dải nhắc Đánh dấu kết quả (B3)
+  if (tasks.length >= 6) {
+    const t1 = tasks[1];
+    const t2 = tasks[5];
+    await db.put(
+      'block',
+      own({ taskId: t1.id, title: t1.title, priority: t1.priority, date: yesterday, startTime: '15:30', endTime: '17:00', isOverdue: false }),
+      own({ taskId: t2.id, title: t2.title, priority: t2.priority, date: yesterday, startTime: '19:30', endTime: '21:00', isOverdue: false }),
+    );
+  }
   for (const { file, subject } of data.documents) {
     const body = fs.readFileSync(path.join(__dirname, '../seed', file));
     const id = randomUUID();
