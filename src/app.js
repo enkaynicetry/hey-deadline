@@ -9,6 +9,7 @@ const { router: authRoutes, requireUser } = require('./routes/auth');
 const app = express();
 app.disable('x-powered-by');
 if (storage.router) app.use(storage.router);
+app.use('/api/slots/parse-timetable', express.json({ limit: '6mb' }));
 app.use(express.json({ limit: '100kb' }));
 app.use((req, res, next) => {
   req.body ??= {};

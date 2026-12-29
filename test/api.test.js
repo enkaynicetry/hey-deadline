@@ -169,3 +169,36 @@ test('đánh dấu kết quả (checkin): DONE, PARTIAL, MISSED và chặn đán
   assert.equal(r3.body.log.reason, 'URGENT');
   assert.ok(r3.body.block && r3.body.block.id !== 'ck-missed');
 });
+
+test('tài liệu mở rộng: tạo bộ trắc nghiệm mới, chat hỏi đáp và xóa lịch sử chat', async () => {
+  const doc = (await call('GET', '/api/documents')).body[0];
+  assert.ok(doc);
+
+  const quizRes = await call('POST', `/api/documents/${doc.id}/quiz`);
+  assert.equal(quizRes.status, 200);
+  assert.equal(quizRes.body.aiQuiz.length, 5);
+
+  assert.equal((await call('POST', `/api/documents/${doc.id}/chat`, { question: '' })).status, 400);
+  const chatRes = await call('POST', `/api/documents/${doc.id}/chat`, { question: 'Hypervisor loại 1 khác loại 2 ở điểm nào?' });
+  assert.equal(chatRes.status, 200);
+  assert.ok(chatRes.body.answer.length > 0);
+  assert.equal(chatRes.body.chat.length, 2);
+  assert.equal(chatRes.body.chat[0].role, 'user');
+  assert.equal(chatRes.body.chat[1].role, 'assistant');
+
+  assert.equal((await call('DELETE', `/api/documents/${doc.id}/chat`)).status, 204);
+  const refreshed = (await call('GET', '/api/documents')).body.find((d) => d.id === doc.id);
+  assert.deepEqual(refreshed.aiChat, []);
+});
+
+test('nhập nhiều buổi học (bulk): lưu buổi hợp lệ và bỏ qua buổi trùng giờ', async () => {
+  const res = await call('POST', '/api/slots/bulk', {
+    slots: [
+      { title: 'Môn trùng giờ', category: 'STUDY', dayOfWeek: 1, startTime: '08:00', endTime: '09:00' },
+      { title: 'Kỹ thuật phần mềm', category: 'STUDY', dayOfWeek: 5, startTime: '12:45', endTime: '15:00' },
+    ],
+  });
+  assert.equal(res.status, 201);
+  assert.equal(res.body.added.length, 1);
+  assert.equal(res.body.skipped.length, 1);
+});

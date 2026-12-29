@@ -56,6 +56,35 @@ r.post('/:id/analyze', async (req, res) => {
   res.json(done);
 });
 
+r.post('/:id/quiz', async (req, res) => {
+  const doc = await find(req);
+  if (doc.status === 'PENDING') throw fail(409, 'File chưa tải lên xong.');
+  const previousQuestions = (doc.aiQuiz || []).map((q) => q.question);
+  const out = await gemini.generateMoreQuiz({ doc, readFile: () => storage.read(doc.fileKey), previousQuestions });
+  const done = { ...doc, status: 'ANALYZED', aiSource: out.source, aiQuiz: out.quiz };
+  await db.put('doc', done);
+  res.json(done);
+});
+
+r.post('/:id/chat', async (req, res) => {
+  const doc = await find(req);
+  if (doc.status === 'PENDING') throw fail(409, 'File chưa tải lên xong.');
+  const question = text(req.body.question, 'câu hỏi', 500);
+  const history = Array.isArray(doc.aiChat) ? doc.aiChat : [];
+  const out = await gemini.chatWithDocument({ doc, question, history, readFile: () => storage.read(doc.fileKey) });
+  const at = nowVN();
+  const nextChat = [...history, { role: 'user', text: question, at }, { role: 'assistant', text: out.answer, source: out.source, at }].slice(-20);
+  const done = { ...doc, aiChat: nextChat };
+  await db.put('doc', done);
+  res.json({ answer: out.answer, source: out.source, chat: nextChat });
+});
+
+r.delete('/:id/chat', async (req, res) => {
+  const doc = await find(req);
+  await db.put('doc', { ...doc, aiChat: [] });
+  res.status(204).end();
+});
+
 r.delete('/:id', async (req, res) => {
   const doc = await find(req);
   await storage.remove(doc.fileKey);

@@ -12,6 +12,7 @@ const gemini = require('../core/gemini');
 const r = Router();
 const PRIORITY = ['HIGH', 'MEDIUM', 'LOW'];
 
+
 async function loadAll(userId) {
   const [tasks, slots, blocks] = await Promise.all(['task', 'slot', 'block'].map((k) => db.list(userId, k)));
   return { tasks, slots, blocks, now: nowVN() };
@@ -30,6 +31,7 @@ async function applyInsert(userId, slot, data, result) {
 
 // ---------- Lịch cố định ----------
 r.get('/slots', async (req, res) => res.json(await db.list(req.user.id, 'slot')));
+const IMG_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 
 r.post('/slots', async (req, res) => {
   const b = req.body;
@@ -44,6 +46,48 @@ r.post('/slots', async (req, res) => {
   const result = insertSlot({ slot, ...data });
   await applyInsert(req.user.id, slot, data, result);
   res.status(201).json({ slot, changes: result.changes });
+});
+
+r.post('/slots/parse-timetable', async (req, res) => {
+  const mimeType = v.oneOf(req.body.mimeType, [...IMG_TYPES], 'định dạng ảnh');
+  const raw = typeof req.body.imageBase64 === 'string' ? req.body.imageBase64.replace(/^data:[^;]+;base64,/, '').trim() : '';
+  if (!raw) throw fail(400, 'Bạn chưa gửi ảnh thời khóa biểu.');
+  const buffer = Buffer.from(raw, 'base64');
+  if (buffer.length === 0 || buffer.length > 5 * 1024 * 1024) throw fail(400, 'Ảnh thời khóa biểu phải dưới 5 MB.');
+  res.json(await gemini.parseTimetableImage({ buffer, mimeType }));
+});
+
+r.post('/slots/bulk', async (req, res) => {
+  const list = Array.isArray(req.body.slots) ? req.body.slots : null;
+  if (!list || list.length === 0 || list.length > 30) throw fail(400, 'Danh sách lịch học phải từ 1 đến 30 buổi.');
+
+  const added = [];
+  const skipped = [];
+  const allChanges = [];
+
+  for (const b of list) {
+    if (!Number.isInteger(b.dayOfWeek) || b.dayOfWeek < 1 || b.dayOfWeek > 7) throw fail(400, 'Thứ trong tuần không hợp lệ.');
+    const slot = {
+      id: randomUUID(),
+      userId: req.user.id,
+      title: v.text(b.title, 'tên lịch'),
+      category: v.oneOf(b.category || 'STUDY', ['STUDY', 'LIFE'], 'loại lịch'),
+      dayOfWeek: b.dayOfWeek,
+      ...v.range(b.startTime, b.endTime),
+      isRecurring: true,
+    };
+    const data = await loadAll(req.user.id);
+    const clash = data.slots.find((s) => s.isRecurring && s.dayOfWeek === slot.dayOfWeek && s.startTime < slot.endTime && slot.startTime < s.endTime);
+    if (clash) {
+      skipped.push({ slot, reason: `Trùng giờ với "${clash.title}" (${clash.startTime}–${clash.endTime}).` });
+      continue;
+    }
+    const result = insertSlot({ slot, ...data });
+    await applyInsert(req.user.id, slot, data, result);
+    added.push(slot);
+    allChanges.push(...result.changes);
+  }
+  res.status(201).json({ added, skipped, changes: allChanges });
 });
 
 r.delete('/slots/:id', async (req, res) => {
