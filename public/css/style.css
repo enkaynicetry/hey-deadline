@@ -279,7 +279,7 @@ main { padding: 22px 24px 32px; outline: 0; }
 .ck-hint { padding: 9px 12px; border-radius: var(--r); background: #fef8de; color: #544200; }
 
 /* ---------- Nhập TKB từ ảnh ---------- */
-dialog.wide { width: min(680px, calc(100vw - 24px)); }
+dialog.wide { width: min(740px, calc(100vw - 24px)); }
 .tt-body { display: grid; gap: 14px; }
 .tt-drop { margin-bottom: 0; padding: 16px 14px; }
 .tt-preview { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px; border: 1px solid var(--rule); border-radius: 10px; background: var(--ground); }
@@ -290,11 +290,11 @@ dialog.wide { width: min(680px, calc(100vw - 24px)); }
 .tt-res-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .tt-res-head > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .tt-list { display: grid; gap: 8px; max-height: 280px; overflow-y: auto; padding-right: 2px; }
-.tt-row { display: grid; grid-template-columns: 22px minmax(140px, 1fr) 112px auto 36px; gap: 6px; align-items: center; padding: 6px 8px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); }
+.tt-row { display: grid; grid-template-columns: 22px minmax(130px, 1fr) 98px auto 36px; gap: 6px; align-items: center; padding: 6px 8px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); }
 .tt-row input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--board); cursor: pointer; }
 .tt-row input[type=text], .tt-row select, .tt-row input[type=time] { height: 36px; padding: 0 8px; border: 1px solid #b9c5bd; border-radius: 6px; background: var(--paper); font-size: 14px; width: 100%; }
 .tt-times { display: flex; align-items: center; gap: 4px; }
-.tt-times input[type=time] { width: 92px; padding: 0 6px; }
+.tt-times input[type=time] { width: 118px; padding: 0 6px; }
 
 /* ---------- Nhắc lịch ---------- */
 .remind { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 16px; align-items: start; }

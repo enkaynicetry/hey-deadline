@@ -40,6 +40,22 @@ function periodsToTime(startPeriod, endPeriod) {
   return { startTime: s[0], endTime: e[1] };
 }
 
+/** Quy đổi nhãn thứ tiếng Việt ("Thứ 2".."Thứ 7", "Chủ nhật") sang dayOfWeek 1..7 bằng code để AI không bao giờ lệch 1 thứ. */
+function parseDayLabel(label, fallbackDay) {
+  const s = String(label || '').trim().toLowerCase();
+  if (/chủ\s*nhật|chu\s*nhat|\bcn\b|sunday|\bsun\b/.test(s)) return 7;
+  const m = s.match(/(?:thứ|thu|t)\s*([2-7])/);
+  if (m) return Number(m[1]) - 1;
+  if (/\bmon/.test(s)) return 1;
+  if (/\btue/.test(s)) return 2;
+  if (/\bwed/.test(s)) return 3;
+  if (/\bthu/.test(s)) return 4;
+  if (/\bfri/.test(s)) return 5;
+  if (/\bsat/.test(s)) return 6;
+  const n = Number(fallbackDay);
+  return Number.isInteger(n) && n >= 1 && n <= 7 ? n : null;
+}
+
 function mode() {
   if (hasGemini() && hasGroq()) return 'gemini+groq';
   if (hasGemini()) return 'gemini';
@@ -60,7 +76,7 @@ function extractJson(text) {
   }
 }
 
-async function callGemini({ prompt, file }) {
+async function callGemini({ prompt, file, timeoutMs = TIMEOUT_MS }) {
   const key = process.env.GEMINI_API_KEY.trim();
   const parts = [{ text: prompt }];
   if (file) {
@@ -77,7 +93,7 @@ async function callGemini({ prompt, file }) {
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
       body,
     });
     if (res.ok) {
@@ -257,8 +273,8 @@ function normalizeTimetable(raw) {
   const out = [];
   for (const item of list) {
     const title = String(item?.title || '').trim().slice(0, 120);
-    const dayOfWeek = Number(item?.dayOfWeek);
-    if (!title || !Number.isInteger(dayOfWeek) || dayOfWeek < 1 || dayOfWeek > 7) continue;
+    const dayOfWeek = parseDayLabel(item?.dayLabel, item?.dayOfWeek);
+    if (!title || !dayOfWeek) continue;
 
     // Ưu tiên quy đổi từ Tiết (1–12) theo bảng giờ UTE để tránh AI tính nhầm phút
     const fromPeriods = periodsToTime(Number(item?.startPeriod), Number(item?.endPeriod));
@@ -444,19 +460,20 @@ async function parseTimetableImage({ buffer, mimeType }) {
     throw fail(400, 'Chưa cấu hình GEMINI_API_KEY hoặc GROQ_API_KEY để đọc ảnh thời khóa biểu.');
   }
   const prompt = [
-    'Đọc ảnh thời khóa biểu sinh viên Việt Nam và trích xuất tất cả các buổi học cố định hằng tuần.',
-    'Quy ước thứ: 1 = Thứ 2, 2 = Thứ 3, 3 = Thứ 4, 4 = Thứ 5, 5 = Thứ 6, 6 = Thứ 7, 7 = Chủ nhật.',
-    'Trường học từ 07:30, có 12 tiết (mỗi tiết 45 phút, nghỉ 15p sau tiết 3 và 9, nghỉ trưa 30p giữa tiết 6 và 7).',
-    'Trả về JSON dạng: { "slots": [ { "title": "Tên môn học", "dayOfWeek": 1..7, "startPeriod": 1..12 (nếu ảnh ghi tiết), "endPeriod": 1..12 (nếu ảnh ghi tiết), "startTime": "HH:MM", "endTime": "HH:MM" } ] }.',
+    'Đọc ảnh thời khóa biểu sinh viên Việt Nam và trích xuất TẤT CẢ các buổi học cố định hằng tuần.',
+    'QUAN TRỌNG VỀ THỨ: Hãy chép NGUYÊN VĂN chữ ở cột thứ trong ảnh vào trường "dayLabel" (chỉ dùng một trong 7 giá trị: "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"). Tuyệt đối không tự đổi sang số.',
+    'QUAN TRỌNG VỀ TIẾT: Nếu trong ô môn học có ghi "Tiết: a -> b" (ví dụ "Tiết: 1 -> 4" hoặc "Tiết: 7 -> 10"), hãy điền đúng số nguyên vào "startPeriod" và "endPeriod" (1..12).',
+    'Trả về JSON dạng: { "slots": [ { "title": "Tên môn học (ngắn gọn, bỏ mã học phần nếu dài)", "dayLabel": "Thứ 2", "startPeriod": 1, "endPeriod": 3, "startTime": "07:30", "endTime": "09:45" } ] }.',
     'Chỉ lấy các môn học thật có trong ảnh, không tự bịa thêm.',
   ].join('\n');
 
   const runners = [];
-  if (hasGemini()) runners.push(['gemini', () => callGemini({ prompt, file: { buffer, mimeType } })]);
+  // Ưu tiên Groq Vision (trả kết quả ~3s, đọc bảng TKB chuẩn xác) rồi mới dự phòng Gemini để luôn dưới giới hạn 30s của API Gateway
   if (hasGroq()) runners.push(['groq', () => callGroq({ prompt, image: { buffer, mimeType } })]);
+  if (hasGemini()) runners.push(['gemini', () => callGemini({ prompt, file: { buffer, mimeType }, timeoutMs: 12000 })]);
 
   const { source, data } = await runProviders(runners);
   return { source, slots: normalizeTimetable(data) };
 }
 
-module.exports = { analyzeDocument, generateMoreQuiz, chatWithDocument, adviseSchedule, parseTimetableImage, mode, UTE_PERIODS, periodsToTime, normalizeTimetable, normalizeQuiz };
+module.exports = { analyzeDocument, generateMoreQuiz, chatWithDocument, adviseSchedule, parseTimetableImage, mode, UTE_PERIODS, periodsToTime, parseDayLabel, normalizeTimetable, normalizeQuiz };

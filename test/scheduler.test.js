@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { autoSchedule, insertSlot, placeOne, spanOf, overlaps, slotsOnDate, RULES } = require('../src/core/scheduler');
 const { nowVN, dayOfWeek, mondayOf } = require('../src/core/time');
+const { parseDayLabel, normalizeTimetable } = require('../src/core/gemini');
 
 const now = '2026-12-28T08:00'; // Thứ 2
 const task = (id, o = {}) => ({ id, title: id, durationMin: 60, priority: 'MEDIUM', deadline: '2027-01-03T22:00', status: 'TODO', ...o });
@@ -98,4 +99,26 @@ test('placeOne chỉ xếp lại đúng 1 việc và né các việc khác', () 
   assert.ok(placed);
   assert.equal(placed.taskId, 'a');
   assertNoOverlap([fixedBlock, placed], []);
+});
+
+test('quy đổi nhãn thứ tiếng Việt và 12 tiết UTE không bị lệch thứ', () => {
+  assert.equal(parseDayLabel('Thứ 2'), 1);
+  assert.equal(parseDayLabel('Thứ 4'), 3);
+  assert.equal(parseDayLabel('Thứ 6'), 5);
+  assert.equal(parseDayLabel('Chủ nhật'), 7);
+  const slots = normalizeTimetable({
+    slots: [
+      { title: 'Information Security', dayLabel: 'Thứ 2', startPeriod: 7, endPeriod: 10 },
+      { title: 'Cloud computing', dayLabel: 'Thứ 4', startPeriod: 7, endPeriod: 10 },
+      { title: 'Internet of Things', dayLabel: 'Thứ 5', startPeriod: 1, endPeriod: 3 },
+    ],
+  });
+  assert.deepEqual(
+    slots.map((s) => [s.title, s.dayOfWeek, s.startTime, s.endTime]),
+    [
+      ['Information Security', 1, '12:45', '16:00'],
+      ['Cloud computing', 3, '12:45', '16:00'],
+      ['Internet of Things', 4, '07:30', '09:45'],
+    ],
+  );
 });
