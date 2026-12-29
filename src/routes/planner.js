@@ -127,7 +127,27 @@ r.post('/schedule/auto', async (req, res) => {
   const data = await loadAll(req.user.id);
   const { kept, placed, unplaced } = autoSchedule(data);
   const keep = new Set(kept.map((b) => b.id));
-  await db.remove(req.user.id, 'block', ...data.blocks.filter((b) => !keep.has(b.id)).map((b) => b.id));
+  const toRemove = data.blocks.filter((b) => !keep.has(b.id));
+
+  const logs = await db.list(req.user.id, 'log');
+  const loggedIds = new Set(logs.map((l) => l.id));
+  const taskById = new Map(data.tasks.map((t) => [t.id, t]));
+  const nowMin = toMin(data.now);
+
+  const unknownLogs = [];
+  for (const block of toRemove) {
+    const task = taskById.get(block.taskId);
+    const isPast = spanOf(block).end <= nowMin;
+    const isNotDone = task && task.status !== 'DONE';
+    if (isPast && isNotDone && !loggedIds.has(block.id)) {
+      unknownLogs.push(makeLog({ userId: req.user.id, block, task, result: 'UNKNOWN' }));
+    }
+  }
+  if (unknownLogs.length > 0) {
+    await db.put('log', ...unknownLogs);
+  }
+
+  await db.remove(req.user.id, 'block', ...toRemove.map((b) => b.id));
   const blocks = placed.map((b) => newBlock(req.user.id, b));
   await db.put('block', ...blocks);
   await db.put('task', ...setStatus(data.tasks, new Set(placed.map((b) => b.taskId)), 'SCHEDULED'), ...setStatus(data.tasks, new Set(unplaced.map((t) => t.id)), 'TODO'));
@@ -151,5 +171,24 @@ r.post('/schedule/ai-advice', async (req, res) => {
   const week = weekView(data, from);
   res.json(await gemini.adviseSchedule({ ...data, blocks: week.blocks.filter((b) => b.status !== 'DONE'), week }));
 });
+
+function makeLog({ userId, block, task, result, extra = {} }) {
+  const plannedMin = spanOf(block).end - spanOf(block).start;
+  return {
+    id: block.id,
+    userId,
+    taskId: block.taskId,
+    title: block.title,
+    subject: task?.subject || '',
+    priority: block.priority,
+    date: block.date,
+    startTime: block.startTime,
+    endTime: block.endTime,
+    deadline: task?.deadline || '',
+    plannedMin,
+    result,
+    ...extra,
+  };
+}
 
 module.exports = r;

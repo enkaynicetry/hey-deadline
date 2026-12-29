@@ -7,6 +7,8 @@ const path = require('node:path');
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'hey-deadline-')); // không đụng dữ liệu thật
 const app = require('../src/app');
 const { seed, demoLogin } = require('../src/seed');
+const { db } = require('../src/adapters');
+const { nowVN, addDays } = require('../src/core/time');
 let base, server, token;
 
 const call = async (method, url, body, auth = token) => {
@@ -90,4 +92,31 @@ test('email nhắc lịch', async () => {
   const up = (await call('GET', '/api/reminders/upcoming')).body;
   assert.ok(up.items.length > 0);
   assert.equal((await call('POST', '/api/reminders/send-now')).body.channel, 'log');
+});
+
+test('xếp lại lịch không làm mất lịch sử: block đã qua giờ ghi UNKNOWN', async () => {
+  const me = (await call('GET', '/api/auth/me')).body;
+  const t = (await call('GET', '/api/tasks')).body.find((x) => x.status !== 'DONE');
+  const yesterday = addDays(nowVN().slice(0, 10), -1);
+  const pastBlock = {
+    id: 'block-qua-khu-1',
+    userId: me.id,
+    taskId: t.id,
+    title: t.title,
+    priority: t.priority,
+    date: yesterday,
+    startTime: '09:00',
+    endTime: '10:00',
+    isOverdue: false,
+  };
+  await db.put('block', pastBlock);
+
+  const res = await call('POST', '/api/schedule/auto');
+  assert.equal(res.status, 200);
+
+  const logs = await db.list(me.id, 'log');
+  const saved = logs.find((l) => l.id === pastBlock.id);
+  assert.ok(saved, 'phải tạo log cho block đã qua giờ');
+  assert.equal(saved.result, 'UNKNOWN');
+  assert.equal(saved.plannedMin, 60);
 });

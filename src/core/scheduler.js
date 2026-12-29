@@ -86,6 +86,11 @@ function placeTask(task, ctx) {
   };
 }
 
+function placeOne({ task, slots, blocks = [], now }) {
+  const otherBlocks = blocks.filter((b) => b.taskId !== task.id);
+  return placeTask(task, { slots, blocks: otherBlocks, now });
+}
+
 function placeAll(tasks, { slots, blocks, now }) {
   const placed = [];
   const unplaced = [];
@@ -164,4 +169,4 @@ function freeMinutes({ slots, blocks, now, from, days = 7 }) {
   return free;
 }
 
-module.exports = { RULES, autoSchedule, insertSlot, freeMinutes, slotsOnDate, spanOf, overlaps };
+module.exports = { RULES, autoSchedule, insertSlot, placeOne, freeMinutes, slotsOnDate, spanOf, overlaps };

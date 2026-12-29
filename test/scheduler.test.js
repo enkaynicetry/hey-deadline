@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { autoSchedule, insertSlot, spanOf, overlaps, slotsOnDate, RULES } = require('../src/core/scheduler');
+const { autoSchedule, insertSlot, placeOne, spanOf, overlaps, slotsOnDate, RULES } = require('../src/core/scheduler');
 const { nowVN, dayOfWeek, mondayOf } = require('../src/core/time');
 
 const now = '2026-12-28T08:00'; // Thứ 2
@@ -89,4 +89,13 @@ test('300 bộ dữ liệu ngẫu nhiên: không bao giờ trùng giờ, không 
     assert.equal(r.placed.length + r.unplaced.length, tasks.length);
     for (const b of r.placed) assert.equal(spanOf(b).end - spanOf(b).start, tasks.find((t) => t.id === b.taskId).durationMin);
   }
+});
+
+test('placeOne chỉ xếp lại đúng 1 việc và né các việc khác', () => {
+  const tA = task('a', { durationMin: 60 });
+  const fixedBlock = { id: 'b1', taskId: 'other', title: 'other', date: '2026-12-28', startTime: '08:00', endTime: '10:00' };
+  const placed = placeOne({ task: tA, slots: [], blocks: [fixedBlock], now });
+  assert.ok(placed);
+  assert.equal(placed.taskId, 'a');
+  assertNoOverlap([fixedBlock, placed], []);
 });
