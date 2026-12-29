@@ -6,6 +6,7 @@ const { fail } = require('../errors');
 const v = require('./validate');
 const { nowVN, addDays, dayOfWeek, mondayOf, toMin } = require('../core/time');
 const { autoSchedule, insertSlot, freeMinutes, spanOf } = require('../core/scheduler');
+const { makeLog } = require('../core/logs');
 const gemini = require('../core/gemini');
 
 const r = Router();
@@ -86,6 +87,31 @@ r.patch('/tasks/:id', async (req, res) => {
   const done = 'status' in req.body ? req.body.status === 'DONE' : old.status === 'DONE';
   task.status = done ? 'DONE' : hasBlock ? 'SCHEDULED' : 'TODO';
   await db.put('task', task);
+
+  if (old.status !== 'DONE' && task.status === 'DONE') {
+  const now = nowVN();
+  const existingLogs = new Set((await db.list(req.user.id, 'log')).map((l) => l.id));
+  const unloggedBlock = hasBlock ? mine.find((b) => !existingLogs.has(b.id)) : null;
+  const log = unloggedBlock
+    ? makeLog({ userId: req.user.id, block: unloggedBlock, task, result: 'DONE', extra: { actualMin: null, finishedAt: now } })
+    : {
+        id: randomUUID(),
+        userId: req.user.id,
+        taskId: task.id,
+        title: task.title,
+        subject: task.subject || '',
+        priority: task.priority,
+        date: now.slice(0, 10),
+        startTime: now.slice(11),
+        endTime: now.slice(11),
+        deadline: task.deadline,
+        plannedMin: task.durationMin,
+        result: 'DONE',
+        actualMin: null,
+        finishedAt: now,
+      };
+  await db.put('log', log);
+}
   res.json(task);
 });
 
@@ -172,23 +198,5 @@ r.post('/schedule/ai-advice', async (req, res) => {
   res.json(await gemini.adviseSchedule({ ...data, blocks: week.blocks.filter((b) => b.status !== 'DONE'), week }));
 });
 
-function makeLog({ userId, block, task, result, extra = {} }) {
-  const plannedMin = spanOf(block).end - spanOf(block).start;
-  return {
-    id: block.id,
-    userId,
-    taskId: block.taskId,
-    title: block.title,
-    subject: task?.subject || '',
-    priority: block.priority,
-    date: block.date,
-    startTime: block.startTime,
-    endTime: block.endTime,
-    deadline: task?.deadline || '',
-    plannedMin,
-    result,
-    ...extra,
-  };
-}
 
 module.exports = r;

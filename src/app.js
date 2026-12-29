@@ -19,6 +19,7 @@ app.get('/api/config', (req, res) => res.json({ provider, ai: gemini.mode(), dem
 app.use('/api/auth', authRoutes);
 app.use('/api/documents', requireUser, require('./routes/documents'));
 app.use('/api/reminders', requireUser, require('./routes/reminders'));
+app.use('/api/checkin', requireUser, require('./routes/checkin'));
 app.use('/api', requireUser, require('./routes/planner'));
 app.use('/api', (req, res) => res.status(404).json({ error: 'Không có API này.' }));
 app.use(express.static(path.join(__dirname, '../public')));

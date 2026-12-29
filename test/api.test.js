@@ -120,3 +120,52 @@ test('xếp lại lịch không làm mất lịch sử: block đã qua giờ ghi
   assert.equal(saved.result, 'UNKNOWN');
   assert.equal(saved.plannedMin, 60);
 });
+
+test('đánh dấu kết quả (checkin): DONE, PARTIAL, MISSED và chặn đánh dấu lại', async () => {
+  const me = (await call('GET', '/api/auth/me')).body;
+  const yesterday = addDays(nowVN().slice(0, 10), -1);
+  const deadline = `${addDays(nowVN().slice(0, 10), 4)}T22:00`;
+
+  const mkTask = async (title, durationMin = 60) =>
+    (await call('POST', '/api/tasks', { title, subject: 'Cloud Computing', durationMin, priority: 'MEDIUM', deadline, important: false })).body;
+  const mkPastBlock = async (id, t, startTime, endTime) => {
+    const b = { id, userId: me.id, taskId: t.id, title: t.title, priority: t.priority, date: yesterday, startTime, endTime, isOverdue: false };
+    await db.put('block', b);
+    return b;
+  };
+
+  const tDone = await mkTask('Việc xong', 60);
+  const tPartial = await mkTask('Việc làm dở', 90);
+  const tMissed = await mkTask('Việc chưa làm', 60);
+  await mkPastBlock('ck-done', tDone, '08:00', '09:00');
+  await mkPastBlock('ck-partial', tPartial, '10:00', '11:30');
+  await mkPastBlock('ck-missed', tMissed, '14:00', '15:00');
+
+  // GET /api/checkin phải thấy cả 3 block
+  const list = (await call('GET', '/api/checkin')).body;
+  assert.ok(['ck-done', 'ck-partial', 'ck-missed'].every((id) => list.some((b) => b.id === id)));
+
+  // 1. DONE với actualMin = 75 -> finishedAt = 09:00 + (75 - 60) = 09:15
+  const r1 = await call('POST', '/api/checkin', { blockId: 'ck-done', result: 'DONE', actualMin: 75 });
+  assert.equal(r1.status, 201);
+  assert.equal(r1.body.task.status, 'DONE');
+  assert.equal(r1.body.log.finishedAt, `${yesterday}T09:15`);
+  assert.equal(r1.body.block, null);
+
+  // Đánh dấu lại cùng block -> 409
+  assert.equal((await call('POST', '/api/checkin', { blockId: 'ck-done', result: 'DONE' })).status, 409);
+
+  // 2. PARTIAL còn 45 phút -> đổi durationMin = 45 và xếp block mới
+  const r2 = await call('POST', '/api/checkin', { blockId: 'ck-partial', result: 'PARTIAL', remainingMin: 45 });
+  assert.equal(r2.status, 201);
+  assert.equal(r2.body.task.durationMin, 45);
+  assert.equal(r2.body.log.remainingMin, 45);
+  assert.ok(r2.body.block && r2.body.block.id !== 'ck-partial');
+
+  // 3. MISSED lý do URGENT -> giữ nguyên 60 phút và xếp block mới
+  const r3 = await call('POST', '/api/checkin', { blockId: 'ck-missed', result: 'MISSED', reason: 'URGENT' });
+  assert.equal(r3.status, 201);
+  assert.equal(r3.body.task.durationMin, 60);
+  assert.equal(r3.body.log.reason, 'URGENT');
+  assert.ok(r3.body.block && r3.body.block.id !== 'ck-missed');
+});
