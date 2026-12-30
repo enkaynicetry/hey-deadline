@@ -6,7 +6,7 @@ import { checkinBanner, openCheckinDialog } from './checkin.js';
 import { openTimetableDialog } from './timetable.js';
 
 const START = 420; // 07:00
-const END = 1350; // 22:30
+const END = 1380; // 23:00
 let from = null; // thứ 2 của tuần đang xem
 let picked = null; // ngày đang chọn trên điện thoại
 

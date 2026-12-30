@@ -4,7 +4,7 @@ const { toMin, fromMin, addDays, dayOfWeek } = require('./time');
 
 const RULES = {
   dayStart: '07:00',
-  dayEnd: '22:30',
+  dayEnd: '23:00',
   horizonDays: 14, // nhìn trước bao nhiêu ngày
   stepMin: 15, // giờ bắt đầu luôn chẵn 15 phút
   breakMin: 15, // nghỉ giữa hai lịch

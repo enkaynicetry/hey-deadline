@@ -51,7 +51,7 @@ test('không kịp hạn thì vẫn xếp nhưng đánh dấu trễ', () => {
 });
 
 test('không còn chỗ trong 14 ngày thì báo không xếp được', () => {
-  const full = [1, 2, 3, 4, 5, 6, 7].map((d) => slot({ dayOfWeek: d, startTime: '07:00', endTime: '22:30' }));
+  const full = [1, 2, 3, 4, 5, 6, 7].map((d) => slot({ dayOfWeek: d, startTime: '07:00', endTime: '23:00' }));
   const { placed, unplaced } = autoSchedule({ tasks: [task('a')], slots: full, now });
   assert.equal(placed.length, 0);
   assert.equal(unplaced.length, 1);
