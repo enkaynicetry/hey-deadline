@@ -1,5 +1,8 @@
-// Cài đặt giờ nhắc và tính lời nhắc lập lịch (dùng chung cho cả trong app và Lambda cron A8).
-const { dayOfWeek, addDays } = require('./time');
+// Cài đặt giờ nhắc, khung giờ nghỉ ăn trưa/tối và tính lời nhắc lập lịch (khớp public/js/nudge-rules.js).
+const { toMin, addDays, dayOfWeek } = require('./time');
+const { spanOf } = require('./scheduler');
+
+const DAY = 1440;
 
 const DEFAULT_SETTINGS = {
   weeklyOn: true,
@@ -36,61 +39,62 @@ function restWindowsOf(rawSettings) {
   return out;
 }
 
-/**
- * Trả về danh sách lời nhắc đang tới giờ (WEEKLY, DAILY) mà chưa xem/chưa gửi trong kỳ này.
- * channel = 'app' kiểm tra *Seen; channel = 'mail' (cho A8 AWS) kiểm tra *Mailed.
- */
-function computeNudges({ settings, tasks = [], blocks = [], logs = [], now, channel = 'app' }) {
-  const s = normalizeSettings(settings);
+/** Lần gần nhất đã tới giờ nhắc hằng tuần, tính tới `now` (phút từ 1970). */
+function lastWeekly(s, now) {
   const today = now.slice(0, 10);
-  const nowTime = now.slice(11);
-  const tomorrow = addDays(today, 1);
-  const dow = dayOfWeek(today);
-
-  const weeklyField = channel === 'mail' ? 'weeklyMailed' : 'weeklySeen';
-  const dailyField = channel === 'mail' ? 'dailyMailed' : 'dailySeen';
-  const list = [];
-
-  // 1. Lời nhắc hằng tuần (VD: Chủ nhật 20:00)
-  if (s.weeklyOn && dow === s.weeklyDay && nowTime >= s.weeklyTime && s[weeklyField] !== today) {
-    const unscheduled = tasks.filter((t) => t.status === 'TODO').length;
-    list.push({
-      type: 'WEEKLY',
-      periodKey: today,
-      title: 'Dành 5 phút lập lịch tuần tới',
-      text: unscheduled > 0
-        ? `Bạn còn ${unscheduled} việc chưa có giờ làm. Bấm để mở lịch tuần sau và xếp lịch.`
-        : 'Kiểm tra lại lịch học và công việc tuần tới để chủ động hơn.',
-      action: 'next-week',
-      count: unscheduled,
-    });
-  }
-
-  // 2. Lời nhắc mỗi tối (VD: 21:00)
-  if (s.dailyOn && nowTime >= s.dailyTime && s[dailyField] !== today) {
-    const loggedIds = new Set(logs.map((l) => l.id));
-    const doneTaskIds = new Set(tasks.filter((t) => t.status === 'DONE').map((t) => t.id));
-    const uncheckedToday = blocks.filter(
-      (b) => b.date === today && b.endTime <= nowTime && !loggedIds.has(b.id) && !doneTaskIds.has(b.taskId),
-    ).length;
-    const tomorrowBlocks = blocks
-      .filter((b) => b.date === tomorrow && !doneTaskIds.has(b.taskId))
-      .sort((a, b) => a.startTime.localeCompare(b.startTime));
-
-    list.push({
-      type: 'DAILY',
-      periodKey: today,
-      title: uncheckedToday > 0 ? `Hôm nay còn ${uncheckedToday} việc chưa đánh dấu` : 'Tổng kết cuối ngày',
-      text: tomorrowBlocks.length > 0
-        ? `Ngày mai bạn có ${tomorrowBlocks.length} việc đã xếp lịch (đầu tiên lúc ${tomorrowBlocks[0].startTime}).`
-        : 'Ngày mai chưa có việc nào được xếp lịch.',
-      action: uncheckedToday > 0 ? 'checkin' : 'tomorrow',
-      count: uncheckedToday,
-      tomorrowCount: tomorrowBlocks.length,
-    });
-  }
-
-  return list;
+  const back = (dayOfWeek(today) - s.weeklyDay + 7) % 7;
+  const at = toMin(`${today}T${s.weeklyTime}`) - back * DAY;
+  return at > toMin(now) ? at - 7 * DAY : at;
 }
 
-module.exports = { DEFAULT_SETTINGS, normalizeSettings, restWindowsOf, computeNudges };
+/**
+ * Các loại lời nhắc đang tới giờ lúc `now` (WEEKLY đứng trước DAILY).
+ * Hằng tuần: hiện trong 24 giờ kể từ giờ hẹn. Mỗi tối: hiện tới hết ngày.
+ * channel = 'app' kiểm tra *Seen; channel = 'mail' (cho A8 AWS) kiểm tra *Mailed.
+ */
+function dueTypes(rawSettings, now, channel = 'app') {
+  const s = normalizeSettings(rawSettings);
+  const weeklyField = channel === 'mail' ? 'weeklyMailed' : 'weeklySeen';
+  const dailyField = channel === 'mail' ? 'dailyMailed' : 'dailySeen';
+
+  const due = [];
+  const weekly = lastWeekly(s, now);
+  if (s.weeklyOn && toMin(now) - weekly < DAY && !(s[weeklyField] && toMin(s[weeklyField]) >= weekly)) {
+    due.push('WEEKLY');
+  }
+  const daily = `${now.slice(0, 10)}T${s.dailyTime}`;
+  if (s.dailyOn && now >= daily && !(s[dailyField] && s[dailyField] >= daily)) {
+    due.push('DAILY');
+  }
+  return due;
+}
+
+/** Trả về danh sách lời nhắc đúng cấu trúc Frontend (public/js/nudges.js) đang đọc. */
+function computeNudges({ settings, tasks = [], blocks = [], logs = [], now, channel = 'app' }) {
+  const types = dueTypes(settings, now, channel);
+  if (!types.length) return [];
+
+  const today = now.slice(0, 10);
+  const tomorrow = addDays(today, 1);
+  const nowMin = toMin(now);
+  const loggedIds = new Set(logs.map((l) => l.id));
+  const taskById = new Map(tasks.map((t) => [t.id, t]));
+
+  return types.map((type) => {
+    if (type === 'WEEKLY') {
+      const waiting = tasks.filter((t) => t.status === 'TODO').length;
+      return { type, waiting };
+    }
+    const unmarked = blocks.filter((b) => {
+      const task = taskById.get(b.taskId);
+      return spanOf(b).end <= nowMin && !loggedIds.has(b.id) && task && task.status !== 'DONE';
+    }).length;
+    const tomorrowList = blocks
+      .filter((b) => b.date === tomorrow && taskById.get(b.taskId)?.status !== 'DONE')
+      .sort((a, b) => a.startTime.localeCompare(b.startTime))
+      .map((b) => ({ title: b.title, startTime: b.startTime }));
+    return { type, unmarked, tomorrow: tomorrowList };
+  });
+}
+
+module.exports = { DEFAULT_SETTINGS, normalizeSettings, restWindowsOf, dueTypes, computeNudges };

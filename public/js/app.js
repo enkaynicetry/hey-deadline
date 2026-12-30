@@ -1,23 +1,30 @@
-// Đăng nhập, điều hướng giữa 4 màn hình
+// Đăng nhập, điều hướng giữa 5 màn hình
 import { api, session } from './api.js';
 import { h, icon, field, busy, toast } from './ui.js';
 import { calendarPage } from './calendar.js';
 import { tasksPage } from './tasks.js';
 import { docsPage } from './docs.js';
+import { statsPage } from './stats.js';
 import { remindersPage } from './reminders.js';
+import { refreshNudges as drawNudges } from './nudges.js';
 
 const PAGES = {
   lich: { label: 'Lịch tuần', icon: 'calendar', render: calendarPage },
   viec: { label: 'Công việc', icon: 'check', render: tasksPage },
   'tai-lieu': { label: 'Tài liệu', icon: 'book', render: docsPage },
+  'thong-ke': { label: 'Thống kê', icon: 'chart', render: statsPage },
   nhac: { label: 'Nhắc lịch', icon: 'bell', render: remindersPage },
 };
 const root = document.getElementById('root');
 let config = {};
 let user = null;
-let main, nav;
+let main, nav, nudgeBox;
 
 const current = () => (location.hash.slice(1) in PAGES ? location.hash.slice(1) : 'lich');
+
+/** Mở một màn hình; đang ở đó rồi thì vẽ lại. */
+const goTo = (id) => (current() === id ? show() : (location.hash = '#' + id));
+const refreshNudges = () => drawNudges(nudgeBox, { user, goTo });
 
 async function show() {
   if (!user) return;
@@ -25,9 +32,9 @@ async function show() {
   for (const a of nav.querySelectorAll('a')) a.hash === '#' + id ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   document.title = `${PAGES[id].label} · Hey! Deadline`;
   const box = h('div', {});
-  main.replaceChildren(box);
+  main.replaceChildren(nudgeBox, box);
   try {
-    await PAGES[id].render(box, { config, user, refreshBadge });
+    await PAGES[id].render(box, { config, user, refreshBadge, refreshNudges });
   } catch (e) {
     if (user) box.replaceChildren(h('div', { className: 'panel empty' }, h('h2', {}, 'Chưa tải được màn hình này'), h('p', {}, e.message), h('button', { className: 'btn', onclick: show }, 'Thử lại')));
   }
@@ -44,6 +51,7 @@ function enter(u) {
   user = u;
   if (!location.hash) history.replaceState(null, '', '#lich');
   main = h('main', { tabIndex: -1 });
+  nudgeBox = h('div', { className: 'nudges', role: 'status' });
   nav = h('nav', { className: 'nav', 'aria-label': 'Chính' },
     h('div', { className: 'brand' }, h('i', { 'aria-hidden': 'true' }), 'Hey! Deadline'),
     Object.entries(PAGES).map(([id, p]) => h('a', { href: '#' + id }, icon(p.icon), p.label)),
@@ -54,6 +62,7 @@ function enter(u) {
   root.replaceChildren(h('div', { className: 'shell' }, nav, main));
   show();
   refreshBadge().catch(() => {});
+  refreshNudges().catch(() => {});
 }
 
 function leave() {
@@ -108,6 +117,8 @@ function loginPage(mode = 'login') {
 }
 
 addEventListener('hashchange', show);
+setInterval(() => { if (user && !document.hidden) refreshNudges().catch(() => {}); }, 60000);
+addEventListener('visibilitychange', () => { if (user && !document.hidden) refreshNudges().catch(() => {}); });
 addEventListener('app:logout', () => { if (user) { leave(); toast('Phiên đăng nhập đã hết. Hãy đăng nhập lại.', true); } });
 
 try {

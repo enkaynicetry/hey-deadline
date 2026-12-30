@@ -220,3 +220,30 @@ test('chia nhỏ việc dài (POST /api/tasks/split) tạo chuỗi buổi cùng 
   assert.ok(res.body.tasks.every((t) => t.durationMin === 90 && t.splitGroup === res.body.splitGroup));
   assert.equal(res.body.tasks[0].title, 'Ôn thi giữa kỳ Cloud (Buổi 1/4)');
 });
+
+test('API thống kê (/api/stats), cài đặt (/api/settings) và lời nhắc (/api/nudges)', async () => {
+  const st = await call('GET', '/api/stats?weeks=4');
+  assert.equal(st.status, 200);
+  assert.ok(st.body.total >= 28);
+  assert.equal(st.body.byWeek.length, 4);
+  assert.equal(st.body.byDaypart.length, 3);
+  assert.ok(st.body.advice.length >= 1 && st.body.advice.length <= 3);
+
+  const cur = await call('GET', '/api/settings');
+  assert.equal(cur.status, 200);
+  assert.equal(cur.body.weeklyDay, 7);
+  assert.equal(cur.body.lunchStart, '11:45');
+
+  const upd = await call('PUT', '/api/settings', { weeklyOn: true, weeklyDay: 7, weeklyTime: '19:30', dailyOn: true, dailyTime: '00:00' });
+  assert.equal(upd.status, 200);
+  assert.equal(upd.body.weeklyTime, '19:30');
+
+  const nudges = await call('GET', '/api/nudges');
+  assert.equal(nudges.status, 200);
+  assert.ok(nudges.body.some((n) => n.type === 'DAILY'));
+
+  const seen = await call('POST', '/api/nudges/DAILY/seen');
+  assert.equal(seen.status, 204);
+  const after = await call('GET', '/api/nudges');
+  assert.ok(!after.body.some((n) => n.type === 'DAILY'));
+});

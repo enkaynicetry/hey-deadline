@@ -164,19 +164,25 @@ async function callGroq({ prompt, image, schema }) {
       ? { type: 'json_schema', json_schema: { name: 'response', strict: true, schema } }
       : { type: 'json_object' };
 
+  const payload = {
+    model,
+    temperature: 0.2,
+    response_format,
+    messages: [
+      { role: 'system', content: 'Bạn là trợ lý học tập sinh viên Việt Nam. Chỉ trả về duy nhất một đối tượng JSON hợp lệ bằng tiếng Việt.' },
+      { role: 'user', content },
+    ],
+  };
+  if (/gpt-oss/i.test(model)) {
+    payload.reasoning_effort = 'low';
+    payload.max_completion_tokens = 4000;
+  }
+
   const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
     signal: AbortSignal.timeout(TIMEOUT_MS),
-    body: JSON.stringify({
-      model,
-      temperature: 0.2,
-      response_format,
-      messages: [
-        { role: 'system', content: 'Bạn là trợ lý học tập sinh viên Việt Nam. Chỉ trả về duy nhất một đối tượng JSON hợp lệ bằng tiếng Việt.' },
-        { role: 'user', content },
-      ],
-    }),
+    body: JSON.stringify(payload),
   });
   if (!res.ok) throw new Error(`Groq HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
   const data = await res.json();
@@ -241,6 +247,54 @@ function normalizeQuiz(rawQuiz) {
     : [];
 }
 
+function isValidDate(d) {
+  return DATE_RE.test(d) && !Number.isNaN(Date.parse(d + 'T00:00:00Z')) && new Date(d + 'T00:00:00Z').toISOString().startsWith(d);
+}
+
+/**
+ * Chuẩn hóa hạn nộp AI trả về sang "YYYY-MM-DDTHH:MM" (giờ VN).
+ * Hỗ trợ: YYYY-MM-DDTHH:MM, có giây (:00), dấu cách thay T, có múi giờ (+07:00/Z), chỉ có ngày, hoặc DD/MM/YYYY.
+ * Không đọc được thì trả null (TUYỆT ĐỐI không tự bịa hạn mới).
+ */
+function parseDeadline(raw, today, fallbackInDays, fallbackTime) {
+  const s = String(raw ?? '').trim();
+  if (s) {
+    // 1. ISO có múi giờ (VD: 2027-01-12T23:59:00+07:00 hoặc 2027-01-12T16:59:00Z)
+    const tzMatch = s.match(/^(\d{4}-\d\d-\d\d)[T ](\d\d:\d\d)(?::\d\d(?:\.\d+)?)?(Z|[+-]\d\d:?\d\d)$/i);
+    if (tzMatch && isValidDate(tzMatch[1]) && TIME_RE.test(tzMatch[2])) {
+      const ms = Date.parse(s.replace(' ', 'T'));
+      if (!Number.isNaN(ms)) return new Date(ms + 7 * 3600000).toISOString().slice(0, 16);
+    }
+
+    // 2. ISO giờ địa phương không múi giờ (VD: 2027-01-12T23:59, 2027-01-12T23:59:00, 2027-01-12 23:59)
+    const localMatch = s.match(/^(\d{4}-\d\d-\d\d)[T ](\d\d:\d\d)(?::\d\d(?:\.\d+)?)?$/);
+    if (localMatch && isValidDate(localMatch[1]) && TIME_RE.test(localMatch[2])) {
+      return `${localMatch[1]}T${localMatch[2]}`;
+    }
+
+    // 3. Chỉ có ngày ISO (VD: 2027-01-12 -> 2027-01-12T23:59)
+    if (isValidDate(s)) return `${s}T23:59`;
+
+    // 4. Ngày kiểu Việt Nam DD/MM/YYYY hoặc DD-MM-YYYY (có thể kèm HH:MM)
+    const vnMatch = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})(?:[T ](\d{1,2}:\d\d))?$/);
+    if (vnMatch) {
+      const dateStr = `${vnMatch[3]}-${vnMatch[2].padStart(2, '0')}-${vnMatch[1].padStart(2, '0')}`;
+      const timeStr = vnMatch[4] ? vnMatch[4].padStart(5, '0') : '23:59';
+      if (isValidDate(dateStr) && TIME_RE.test(timeStr)) return `${dateStr}T${timeStr}`;
+    }
+
+    // Có chuỗi nhưng không hiểu được -> trả null, không tự bịa
+    return null;
+  }
+
+  // Chỉ dùng deadlineInDays nếu dữ liệu (VD: bản mẫu) có truyền tường minh
+  if (today && Number.isInteger(fallbackInDays) && fallbackInDays >= 0 && fallbackInDays <= 60) {
+    const time = TIME_RE.test(fallbackTime) ? fallbackTime : '23:59';
+    return `${addDays(today, fallbackInDays)}T${time}`;
+  }
+  return null;
+}
+
 function normalizeAnalysis(raw, doc, today) {
   const summary = Array.isArray(raw.summary)
     ? raw.summary.map((s) => String(s || '').trim()).filter(Boolean).slice(0, 7)
@@ -253,13 +307,15 @@ function normalizeAnalysis(raw, doc, today) {
         .map((t) => {
           const title = String(t?.title || '').trim().slice(0, 120);
           const priority = VALID_PRI.has(t?.priority) ? t.priority : 'MEDIUM';
-          let deadline = String(t?.deadline || '').trim();
-          if (!(DATE_RE.test(deadline.slice(0, 10)) && deadline[10] === 'T' && TIME_RE.test(deadline.slice(11)))) {
-            const days = Number.isInteger(t?.deadlineInDays) && t.deadlineInDays >= 0 ? Math.min(t.deadlineInDays, 60) : 3;
-            const time = TIME_RE.test(t?.time) ? t.time : '23:59';
-            deadline = `${addDays(today, days)}T${time}`;
-          }
-          return { title, subject: doc.subject, durationMin: clampDuration(t?.durationMin), priority, deadline };
+          const deadline = parseDeadline(t?.deadline, today, t?.deadlineInDays, t?.time);
+          return {
+            title,
+            subject: doc.subject,
+            durationMin: clampDuration(t?.durationMin),
+            priority,
+            deadline,
+            ...(deadline ? {} : { deadlineMissing: true }),
+          };
         })
         .filter((t) => t.title)
         .slice(0, 6)
@@ -358,7 +414,7 @@ async function analyzeDocument({ doc, now, readFile }) {
     `Hôm nay là ${today}. Phân tích tài liệu môn "${doc.subject}" (tên file: "${doc.fileName}") và trả về JSON có đúng 3 trường:`,
     '1. "summary": mảng 5 ý chính ngắn gọn bằng tiếng Việt.',
     '2. "quiz": mảng đúng 5 câu hỏi trắc nghiệm { "question", "options": [4 đáp án], "answer": 0..3, "explain" }.',
-    '3. "tasks": CHỈ trích xuất các bài tập, báo cáo, kỳ thi hoặc hạn nộp ĐƯỢC NHẮC TỚI TRỰC TIẾP trong tài liệu. Nếu tài liệu chỉ là slide lý thuyết hoặc mã giả và KHÔNG có bài tập/hạn nộp nào, BẮT BUỘC trả về mảng rỗng []. Tuyệt đối không tự bịa thêm việc. Nếu có việc nhưng không ghi rõ ngày thì ước lượng deadlineInDays từ 2 đến 7: { "title", "durationMin" (bội số 15, 30–240), "priority": "HIGH"|"MEDIUM"|"LOW", "deadline": "YYYY-MM-DDTHH:MM" }.',
+    '3. "tasks": CHỈ trích xuất các bài tập, báo cáo, kỳ thi hoặc hạn nộp ĐƯỢC NHẮC TỚI TRỰC TIẾP trong tài liệu. Nếu tài liệu chỉ là slide lý thuyết hoặc mã giả và KHÔNG có bài tập/hạn nộp nào, BẮT BUỘC trả về mảng rỗng []. Nếu có việc nhưng tài liệu KHÔNG ghi rõ ngày hạn nộp, để "deadline": "" (tuyệt đối không tự bịa ngày). Định dạng mỗi phần tử: { "title", "durationMin" (bội số 15, 30–240), "priority": "HIGH"|"MEDIUM"|"LOW", "deadline": "YYYY-MM-DDTHH:MM" hoặc "" }.',
   ].join('\n');
 
   const runners = buildDocRunners({ doc, buffer, prompt: basePrompt, schema: ANALYSIS_SCHEMA });
@@ -476,4 +532,4 @@ async function parseTimetableImage({ buffer, mimeType }) {
   return { source, slots: normalizeTimetable(data) };
 }
 
-module.exports = { analyzeDocument, generateMoreQuiz, chatWithDocument, adviseSchedule, parseTimetableImage, mode, UTE_PERIODS, periodsToTime, parseDayLabel, normalizeTimetable, normalizeQuiz };
+module.exports = { analyzeDocument, generateMoreQuiz, chatWithDocument, adviseSchedule, parseTimetableImage, mode, UTE_PERIODS, periodsToTime, parseDayLabel, parseDeadline, normalizeAnalysis, normalizeTimetable, normalizeQuiz };

@@ -70,16 +70,16 @@ r.get('/nudges', async (req, res) => {
 
 r.post('/nudges/:type/seen', async (req, res) => {
   const type = v.oneOf(String(req.params.type || '').toUpperCase(), ['WEEKLY', 'DAILY'], 'loại lời nhắc');
-  const today = nowVN().slice(0, 10);
+  const seenAt = nowVN();
   const old = await getSettings(req.user.id);
   const next = {
     ...old,
     id: 'default',
     userId: req.user.id,
-    ...(type === 'WEEKLY' ? { weeklySeen: today } : { dailySeen: today }),
+    ...(type === 'WEEKLY' ? { weeklySeen: seenAt } : { dailySeen: seenAt }),
   };
   await db.put('settings', next);
-  res.json({ ok: true, type, seenKey: today });
+  res.status(204).end();
 });
 
 module.exports = r;

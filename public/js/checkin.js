@@ -2,7 +2,7 @@
 import { api } from './api.js';
 import { h, icon, toast, dur, dayName } from './ui.js';
 
-const REASONS = [
+export const REASONS = [
   ['URGENT', 'Việc đột xuất'],
   ['UNDERESTIMATED', 'Không đủ giờ'],
   ['TIRED', 'Mệt'],

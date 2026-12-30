@@ -268,8 +268,11 @@ export async function docsPage(box, { refreshBadge }) {
     const list = Array.isArray(doc.aiExtractedTasks) ? doc.aiExtractedTasks : [];
     if (!list.length) return el.replaceChildren(h('p', { className: 'muted' }, 'Tài liệu này không nhắc tới hạn nộp nào.'));
     el.replaceChildren(h('ul', { className: 'found' }, list.map((t) => {
-      const add = h('button', { className: 'btn', onclick: () => taskDialog({ task: { ...t, important: true }, onSaved: () => { add.replaceChildren('Đã thêm'); add.disabled = true; refreshBadge().catch(() => {}); } }) }, icon('plus', 16), 'Thêm vào việc cần làm');
-      return h('li', {}, h('div', {}, h('strong', {}, t.title), h('p', { className: 'small muted' }, `Hạn ${t.deadline.slice(11)}, ${dayName(t.deadline.slice(0, 10)).toLowerCase()} · ${dur(t.durationMin)} · ${PRIORITY[t.priority].toLowerCase()}`)), add);
+      const dueText = t.deadline
+        ? `Hạn ${t.deadline.slice(11)}, ${dayName(t.deadline.slice(0, 10)).toLowerCase()}`
+        : 'Chưa rõ hạn nộp (bạn tự chọn khi thêm)';
+      const add = h('button', { className: 'btn', onclick: () => taskDialog({ task: { ...t, deadline: t.deadline || undefined, important: true }, onSaved: () => { add.replaceChildren('Đã thêm'); add.disabled = true; refreshBadge().catch(() => {}); } }) }, icon('plus', 16), 'Thêm vào việc cần làm');
+      return h('li', {}, h('div', {}, h('strong', {}, t.title), h('p', { className: 'small muted' }, `${dueText} · ${dur(t.durationMin)} · ${PRIORITY[t.priority].toLowerCase()}`)), add);
     })));
   }
 

@@ -23,5 +23,40 @@
     { "title": "Đóng tiền trọ", "subject": "Sinh hoạt", "durationMin": 30, "priority": "HIGH", "deadlineInDays": 1, "time": "20:00", "important": true },
     { "title": "Tổng vệ sinh phòng", "subject": "Sinh hoạt", "durationMin": 60, "priority": "LOW", "deadlineInDays": 6, "time": "20:00", "important": false }
   ],
-  "documents": [{ "file": "De-cuong-on-tap-Cloud-Computing.md", "subject": "Cloud Computing" }]
+  "logsNote": "Nhật ký mẫu cho demo, không phải số liệu thật. weeksAgo tính từ tuần hiện tại, nên demo ngày nào cũng có đủ 3 tuần trước đó.",
+  "logs": [
+    { "weeksAgo": 3, "dayOfWeek": 1, "startTime": "16:15", "plannedMin": 90, "title": "Bài tập mã hóa cổ điển", "subject": "Information Security", "priority": "MEDIUM", "dueInDays": 0, "dueTime": "23:59", "result": "DONE", "actualMin": 120 },
+    { "weeksAgo": 3, "dayOfWeek": 1, "startTime": "19:30", "plannedMin": 120, "title": "Lab 1: tạo máy ảo", "subject": "Cloud Computing", "priority": "HIGH", "dueInDays": 3, "dueTime": "22:00", "result": "MISSED", "reason": "URGENT" },
+    { "weeksAgo": 3, "dayOfWeek": 2, "startTime": "11:00", "plannedMin": 60, "title": "Đọc giao thức MQTT", "subject": "Internet of Things", "priority": "LOW", "dueInDays": 2, "dueTime": "09:00", "result": "DONE", "actualMin": 50 },
+    { "weeksAgo": 3, "dayOfWeek": 1, "startTime": "08:00", "plannedMin": 120, "title": "Lab 1: tạo máy ảo", "subject": "Cloud Computing", "priority": "HIGH", "dueInDays": 3, "dueTime": "22:00", "result": "DONE", "actualMin": 130 },
+    { "weeksAgo": 3, "dayOfWeek": 3, "startTime": "20:00", "plannedMin": 90, "title": "Mô phỏng mạch cảm biến", "subject": "Internet of Things", "priority": "MEDIUM", "dueInDays": 6, "dueTime": "07:30", "result": "PARTIAL", "remainingMin": 45, "reason": "TIRED" },
+    { "weeksAgo": 3, "dayOfWeek": 5, "startTime": "16:15", "plannedMin": 120, "title": "Cài đặt thuật toán A*", "subject": "Artificial Intelligence", "priority": "MEDIUM", "dueInDays": 1, "dueTime": "23:59", "result": "DONE", "actualMin": 140 },
+    { "weeksAgo": 3, "dayOfWeek": 5, "startTime": "20:00", "plannedMin": 45, "title": "Mô phỏng mạch cảm biến", "subject": "Internet of Things", "priority": "MEDIUM", "dueInDays": 4, "dueTime": "07:30", "result": "MISSED", "reason": "URGENT" },
+    { "weeksAgo": 3, "dayOfWeek": 6, "startTime": "15:00", "plannedMin": 90, "title": "Thực hành chữ ký số RSA", "subject": "Information Security", "priority": "HIGH", "dueInDays": 2, "dueTime": "12:00", "result": "PARTIAL", "remainingMin": 60, "reason": "UNDERESTIMATED" },
+    { "weeksAgo": 2, "dayOfWeek": 1, "startTime": "11:00", "plannedMin": 60, "title": "Thực hành chữ ký số RSA", "subject": "Information Security", "priority": "HIGH", "dueInDays": 0, "dueTime": "12:00", "result": "DONE", "actualMin": 85 },
+    { "weeksAgo": 2, "dayOfWeek": 1, "startTime": "19:30", "plannedMin": 90, "title": "Cấu hình ESP32 Wi-Fi", "subject": "Internet of Things", "priority": "MEDIUM", "dueInDays": 1, "dueTime": "07:30", "result": "DONE", "actualMin": 80 },
+    { "weeksAgo": 2, "dayOfWeek": 2, "startTime": "14:00", "plannedMin": 90, "title": "Tóm tắt chương 2", "subject": "Cloud Computing", "priority": "LOW", "dueInDays": 3, "dueTime": "22:00", "result": "DONE", "actualMin": 90 },
+    { "weeksAgo": 2, "dayOfWeek": 3, "startTime": "19:30", "plannedMin": 120, "title": "Huấn luyện mô hình cây quyết định", "subject": "Artificial Intelligence", "priority": "HIGH", "dueInDays": 2, "dueTime": "23:59", "result": "PARTIAL", "remainingMin": 90, "reason": "UNDERESTIMATED" },
+    { "weeksAgo": 2, "dayOfWeek": 4, "startTime": "16:15", "plannedMin": 60, "title": "Đọc tài liệu cảm biến nhiệt độ", "subject": "Internet of Things", "priority": "MEDIUM", "dueInDays": 7, "dueTime": "09:00", "result": "MISSED", "reason": "FORGOT" },
+    { "weeksAgo": 2, "dayOfWeek": 5, "startTime": "10:00", "plannedMin": 90, "title": "Huấn luyện mô hình cây quyết định", "subject": "Artificial Intelligence", "priority": "HIGH", "dueInDays": 0, "dueTime": "23:59", "result": "DONE", "actualMin": 100 },
+    { "weeksAgo": 2, "dayOfWeek": 5, "startTime": "19:30", "plannedMin": 90, "title": "Phân tích gói tin Wireshark", "subject": "Information Security", "priority": "HIGH", "dueInDays": 1, "dueTime": "15:30", "result": "MISSED", "reason": "URGENT" },
+    { "weeksAgo": 2, "dayOfWeek": 6, "startTime": "14:00", "plannedMin": 90, "title": "Phân tích gói tin Wireshark", "subject": "Information Security", "priority": "HIGH", "dueInDays": 0, "dueTime": "15:30", "result": "DONE", "actualMin": 135 },
+    { "weeksAgo": 2, "dayOfWeek": 6, "startTime": "20:00", "plannedMin": 60, "title": "Dọn phòng, giặt đồ", "subject": "Sinh hoạt", "priority": "LOW", "dueInDays": 3, "dueTime": "20:00", "result": "MISSED", "reason": "TIRED" },
+    { "weeksAgo": 2, "dayOfWeek": 7, "startTime": "15:00", "plannedMin": 60, "title": "Đọc tài liệu cảm biến nhiệt độ", "subject": "Internet of Things", "priority": "MEDIUM", "dueInDays": 4, "dueTime": "09:00", "result": "MISSED", "reason": "URGENT" },
+    { "weeksAgo": 1, "dayOfWeek": 1, "startTime": "16:15", "plannedMin": 120, "title": "Kiểm thử lỗ hổng SQL Injection", "subject": "Information Security", "priority": "HIGH", "dueInDays": 0, "dueTime": "23:59", "result": "DONE", "actualMin": 165 },
+    { "weeksAgo": 1, "dayOfWeek": 1, "startTime": "20:00", "plannedMin": 60, "title": "Ôn kiến trúc IoT 3 lớp", "subject": "Internet of Things", "priority": "MEDIUM", "dueInDays": 1, "dueTime": "07:30", "result": "DONE", "actualMin": 60 },
+    { "weeksAgo": 1, "dayOfWeek": 2, "startTime": "11:00", "plannedMin": 90, "title": "Lab 2: lưu trữ đối tượng", "subject": "Cloud Computing", "priority": "HIGH", "dueInDays": 2, "dueTime": "22:00", "result": "PARTIAL", "remainingMin": 60, "reason": "UNDERESTIMATED" },
+    { "weeksAgo": 1, "dayOfWeek": 2, "startTime": "13:00", "plannedMin": 30, "title": "Kiểm tra kết nối Broker MQTT", "subject": "Internet of Things", "priority": "LOW", "dueInDays": 2, "dueTime": "09:00", "result": "DONE", "actualMin": 30 },
+    { "weeksAgo": 1, "dayOfWeek": 1, "startTime": "08:00", "plannedMin": 90, "title": "Tối ưu hàm heuristic Minimax", "subject": "Artificial Intelligence", "priority": "MEDIUM", "dueInDays": 2, "dueTime": "12:30", "result": "DONE", "actualMin": 90 },
+    { "weeksAgo": 1, "dayOfWeek": 3, "startTime": "19:30", "plannedMin": 60, "title": "Lab 2: lưu trữ đối tượng", "subject": "Cloud Computing", "priority": "HIGH", "dueInDays": 1, "dueTime": "22:00", "result": "DONE", "actualMin": 60 },
+    { "weeksAgo": 1, "dayOfWeek": 4, "startTime": "16:15", "plannedMin": 90, "title": "Viết báo cáo bảo mật mạng", "subject": "Information Security", "priority": "HIGH", "dueInDays": 1, "dueTime": "21:00", "result": "MISSED", "reason": "URGENT" },
+    { "weeksAgo": 1, "dayOfWeek": 5, "startTime": "19:30", "plannedMin": 90, "title": "Viết báo cáo bảo mật mạng", "subject": "Information Security", "priority": "HIGH", "dueInDays": 0, "dueTime": "21:00", "result": "DONE", "actualMin": 125 },
+    { "weeksAgo": 1, "dayOfWeek": 6, "startTime": "19:30", "plannedMin": 90, "title": "Đọc chương Container", "subject": "Cloud Computing", "priority": "LOW", "dueInDays": 6, "dueTime": "22:00", "result": "PARTIAL", "remainingMin": 45, "reason": "TIRED" },
+    { "weeksAgo": 1, "dayOfWeek": 7, "startTime": "08:00", "plannedMin": 90, "title": "Đề cương đồ án Cloud", "subject": "Cloud Computing", "priority": "HIGH", "dueInDays": 1, "dueTime": "07:30", "result": "DONE", "actualMin": 85 }
+  ],
+  "documents": [
+    { "file": "De-cuong-on-tap-Cloud-Computing.md", "subject": "Cloud Computing" },
+    { "file": "Tom-tat-chuan-hoa-CSDL.pdf", "subject": "Information Security" },
+    { "file": "Ghi-chu-chia-mang-con.png", "subject": "Internet of Things" }
+  ]
 }

@@ -28,6 +28,7 @@ const PATHS = {
   refresh: 'M21 12a9 9 0 1 1-2.64-6.36M21 4v5h-5',
   clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
   chat: 'M4 5h16v11H8l-4 4z',
+  chart: 'M4 20h16M7 20v-7M12 20V5M17 20v-10',
 };
 export function icon(name, size = 20) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
