@@ -38,7 +38,7 @@ function sortTasks(tasks, now) {
 }
 
 /** Tìm chỗ trống sớm nhất cho một việc. Trả về {start, end} hoặc null. */
-function findGap(task, { slots, blocks, now, until, breakMin, capMin }) {
+function findGap(task, { slots, blocks, now, until, breakMin, capMin, noSameGroup = false }) {
   const today = now.slice(0, 10);
   const from = Math.ceil(toMin(now) / RULES.stepMin) * RULES.stepMin;
   for (let i = 0; i < RULES.horizonDays; i++) {
@@ -46,6 +46,8 @@ function findGap(task, { slots, blocks, now, until, breakMin, capMin }) {
     const open = toMin(`${date}T${RULES.dayStart}`);
     const close = Math.min(toMin(`${date}T${RULES.dayEnd}`), until);
     if (open >= until) return null;
+
+    if (noSameGroup && task.splitGroup && blocks.some((b) => b.date === date && b.splitGroup === task.splitGroup)) continue;
 
     const sameDay = blocks.filter((b) => b.date === date).map(spanOf);
     const used = sameDay.reduce((sum, b) => sum + b.end - b.start, 0);
@@ -67,8 +69,8 @@ function findGap(task, { slots, blocks, now, until, breakMin, capMin }) {
 /** Xếp một việc qua 3 mức: thoải mái -> sát giờ -> chấp nhận trễ hạn. */
 function placeTask(task, ctx) {
   const deadline = toMin(task.deadline);
-  const relaxed = { breakMin: RULES.breakMin, capMin: RULES.dailyCapMin };
-  const tight = { breakMin: 0, capMin: Infinity };
+  const relaxed = { breakMin: RULES.breakMin, capMin: RULES.dailyCapMin, noSameGroup: true };
+  const tight = { breakMin: 0, capMin: Infinity, noSameGroup: false };
   const gap =
     findGap(task, { ...ctx, ...relaxed, until: deadline }) ||
     findGap(task, { ...ctx, ...tight, until: deadline }) ||
@@ -83,6 +85,7 @@ function placeTask(task, ctx) {
     startTime: s.slice(11),
     endTime: fromMin(gap.end).slice(11),
     isOverdue: gap.end > deadline,
+    ...(task.splitGroup ? { splitGroup: task.splitGroup } : {}),
   };
 }
 

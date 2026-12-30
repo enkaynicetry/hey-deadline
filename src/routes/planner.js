@@ -108,11 +108,63 @@ const FIELDS = {
 
 r.get('/tasks', async (req, res) => res.json(await db.list(req.user.id, 'task')));
 
+function splitDurations(totalMin, sessionMin) {
+  const parts = [];
+  let left = totalMin;
+  while (left > 0) {
+    if (left <= sessionMin) {
+      parts.push(left);
+      break;
+    }
+    if (left - sessionMin < 30) {
+      const half = Math.ceil(left / 2 / 15) * 15;
+      parts.push(half, left - half);
+      break;
+    }
+    parts.push(sessionMin);
+    left -= sessionMin;
+  }
+  return parts;
+}
+
 r.post('/tasks', async (req, res) => {
   const task = { id: randomUUID(), userId: req.user.id, status: 'TODO' };
   for (const [k, check] of Object.entries(FIELDS)) task[k] = check(req.body[k]);
   await db.put('task', task);
   res.status(201).json(task);
+});
+
+r.post('/tasks/split', async (req, res) => {
+  const baseTitle = v.text(req.body.title, 'tên việc', 100);
+  const subject = req.body.subject ? v.text(req.body.subject, 'môn', 60) : '';
+  const totalMin = req.body.totalMin;
+  if (!Number.isInteger(totalMin) || totalMin < 60 || totalMin > 720 || totalMin % 15) {
+    throw fail(400, 'Tổng thời gian phải từ 1 đến 12 giờ (bội số 15 phút).');
+  }
+  const sessionMin = v.duration(req.body.sessionMin);
+  if (sessionMin >= totalMin) {
+    throw fail(400, 'Thời lượng mỗi buổi phải nhỏ hơn tổng thời gian.');
+  }
+  const priority = v.oneOf(req.body.priority, PRIORITY, 'ưu tiên');
+  const deadline = v.deadline(req.body.deadline);
+  const important = req.body.important === true;
+
+  const parts = splitDurations(totalMin, sessionMin);
+  const splitGroup = randomUUID();
+  const created = parts.map((durationMin, i) => ({
+    id: randomUUID(),
+    userId: req.user.id,
+    title: `${baseTitle} (Buổi ${i + 1}/${parts.length})`,
+    subject,
+    durationMin,
+    priority,
+    deadline,
+    important,
+    splitGroup,
+    status: 'TODO',
+  }));
+  await db.put('task', ...created);
+  res.status(201).json({ splitGroup, tasks: created });
 });
 
 r.patch('/tasks/:id', async (req, res) => {

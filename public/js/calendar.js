@@ -100,6 +100,40 @@ export async function calendarPage(box, { refreshBadge }) {
       h('ul', {}, notice.rows));
   }
 
+  /** Chia cột song song khi 2 lịch trùng giờ (vd: lịch kiểm tra/đột xuất trùng giờ học TKB). */
+  function layoutOverlaps(items) {
+    const sorted = [...items]
+      .map((item) => ({ item, a: Math.max(mins(item.startTime), START), b: Math.min(mins(item.endTime), END) }))
+      .filter((x) => x.b > x.a)
+      .sort((x, y) => Number(x.item.category === 'URGENT') - Number(y.item.category === 'URGENT') || x.a - y.a || x.b - y.b);
+
+    const clusters = [];
+    for (const entry of sorted) {
+      const cluster = clusters.find((c) => c.some((e) => e.a < entry.b && entry.a < e.b));
+      if (cluster) cluster.push(entry);
+      else clusters.push([entry]);
+    }
+
+    const layout = new Map();
+    for (const cluster of clusters) {
+      const colEnds = [];
+      const placed = [];
+      for (const entry of cluster) {
+        let col = colEnds.findIndex((end) => end <= entry.a);
+        if (col === -1) {
+          col = colEnds.length;
+          colEnds.push(entry.b);
+        } else {
+          colEnds[col] = entry.b;
+        }
+        placed.push({ entry, col });
+      }
+      const cols = colEnds.length;
+      for (const { entry, col } of placed) layout.set(entry.item, { col, cols });
+    }
+    return layout;
+  }
+
   function weekGrid(week, tasks, pendingById, handleCheckinDone) {
     const byId = new Map(tasks.map((t) => [t.id, t]));
     const now = nowVN();
@@ -120,6 +154,7 @@ export async function calendarPage(box, { refreshBadge }) {
     let n = 0;
     const cols = week.days.map((d) => {
       const slots = week.slots.filter((s) => (s.isRecurring ? s.dayOfWeek === d.dayOfWeek : s.date === d.date));
+      const slotLayout = layoutOverlaps(slots);
       const blocks = week.blocks.filter((b) => b.date === d.date).sort((a, b) => a.startTime.localeCompare(b.startTime));
       const col = h('div', { className: `col${d.date === today() ? ' today' : d.date < today() ? ' past' : ''}`, 'data-date': d.date, onclick: (e) => {
         if (e.target !== col) return;
@@ -128,7 +163,10 @@ export async function calendarPage(box, { refreshBadge }) {
         const past = `${d.date}T${hhmm(Math.min(at + 60, END))}` <= nowVN();
         busyDialog({ mode: past ? 'weekly' : 'urgent', date: d.date, start: Math.min(at, END - 60) });
       } },
-        slots.map((s) => event(s, s.category, { onclick: () => slotDialog(s) })),
+        slots.map((s) => {
+          const pos = slotLayout.get(s) || { col: 0, cols: 1 };
+          return event(s, s.category, { onclick: () => slotDialog(s), col: pos.col, cols: pos.cols });
+        }),
         blocks.map((b) => {
           const pendingItem = pendingById.get(b.id);
           return event(b, `${b.priority}${b.isOverdue ? ' late' : ''}${b.status === 'DONE' ? ' done' : ''}${pendingItem ? ' need-ck' : ''}${effect.drop && b.status !== 'DONE' ? ' drop' : ''}${effect.moved?.has(b.taskId) ? ' moved' : ''}`, { i: n++, onclick: () => blockDialog(b, byId.get(b.taskId), pendingItem, handleCheckinDone) });
@@ -143,16 +181,18 @@ export async function calendarPage(box, { refreshBadge }) {
     return panel;
   }
 
-  function event(x, cls, { onclick, i = 0 }) {
+  function event(x, cls, { onclick, i = 0, col = 0, cols = 1 }) {
     const a = Math.max(mins(x.startTime), START);
     const b = Math.min(mins(x.endTime), END);
     if (b <= a) return null;
     const len = b - a;
-    return h('button', { type: 'button', className: `ev ${cls}${len < 60 ? ' tiny' : len < 90 ? ' short' : ''}`, onclick, title: `${x.title}, ${x.startTime}–${x.endTime}`, style: { '--t': (a - START) / 60, '--l': len / 60, '--i': i, '--lines': len < 75 ? 1 : len < 120 ? 2 : 3 } },
+    return h('button', { type: 'button', className: `ev ${cls}${len < 60 ? ' tiny' : len < 90 ? ' short' : ''}${cols > 1 ? ' split-ev' : ''}`, onclick, title: `${x.title}, ${x.startTime}–${x.endTime}`, style: { '--t': (a - START) / 60, '--l': len / 60, '--i': i, '--col': col, '--cols': cols, '--lines': len < 75 ? 1 : len < 120 ? 2 : 3 } },
       h('strong', {}, x.title), h('small', {}, len < 60 ? x.startTime : `${x.startTime}–${x.endTime}`), x.isOverdue && len >= 90 && h('small', {}, 'Trễ hạn'));
   }
 
-  const legend = () => h('div', { className: 'key' }, [['HIGH', 'Việc ưu tiên cao'], ['MEDIUM', 'vừa'], ['LOW', 'thấp'], ['STUDY', 'Giờ học'], ['LIFE', 'Sinh hoạt, làm thêm'], ['URGENT', 'Đột xuất']].map(([c, t]) => h('span', {}, h('i', { className: c }), t)));
+  const legend = () => h('div', { className: 'key-bar' },
+    h('div', { className: 'key' }, [['HIGH', 'Việc ưu tiên cao'], ['MEDIUM', 'vừa'], ['LOW', 'thấp'], ['STUDY', 'Giờ học'], ['LIFE', 'Sinh hoạt, làm thêm'], ['URGENT', 'Đột xuất / Kiểm tra']].map(([c, t]) => h('span', {}, h('i', { className: c }), t))),
+    h('button', { type: 'button', className: 'btn slim', onclick: () => busyDialog({ mode: 'weekly', date: picked || today() }) }, icon('plus', 16), 'Lịch cố định / Part-time'));
 
   function waitingPanel(waiting) {
     return h('section', { className: 'panel' },
@@ -216,26 +256,70 @@ export async function calendarPage(box, { refreshBadge }) {
     });
   }
 
-  /** Thêm giờ bận: đột xuất (một ngày, có xem trước) hoặc hằng tuần. */
+  /** Thêm giờ bận: đột xuất / lịch kiểm tra (1 lần, có xem trước) hoặc lịch cố định / part-time (nhiều thứ, nhiều ca). */
   function busyDialog({ mode, date, start }) {
     if (start == null) {
       const m = mins(nowVN().slice(11));
       start = date === today() ? Math.min(Math.max(Math.ceil(m / 30) * 30 + 30, START), END - 90) : 840;
     }
-    const title = h('input', { name: 'title', autocomplete: 'off', placeholder: 'Ví dụ: Họp nhóm' });
+    const SHORT_DAYS = ['', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+    const title = h('input', { name: 'title', autocomplete: 'off', placeholder: mode === 'urgent' ? 'Ví dụ: Họp nhóm, Kiểm tra giữa kỳ Cloud' : 'Ví dụ: Làm thêm quán cà phê, Tập gym' });
     const day = h('input', { type: 'date', value: date, min: today() });
-    const weekday = h('select', {}, DAYS.slice(1).map((n, i) => h('option', { value: i + 1, selected: i + 1 === dow(date) }, n)));
     const t1 = h('input', { type: 'time', value: hhmm(start), step: 900 });
     const t2 = h('input', { type: 'time', value: hhmm(Math.min(start + 90, END)), step: 900 });
     const preview = h('div', { className: 'preview', 'aria-live': 'polite' });
     const dayBox = field('Ngày', day);
-    const weekdayBox = field('Thứ', weekday);
-    const kind = chips('Loại', 'cat', [['STUDY', 'Giờ học'], ['LIFE', 'Sinh hoạt, làm thêm']], 'STUDY');
+    const urgentTimeRow = h('div', { className: 'row' }, field('Bắt đầu', t1), field('Kết thúc', t2));
+    const urgentHint = h('p', { className: 'small muted' }, 'Dùng cho việc đột xuất, họp gấp, hoặc lịch kiểm tra / thi trùng giờ học.');
+    const kind = chips('Loại', 'cat', [['STUDY', 'Giờ học'], ['LIFE', 'Sinh hoạt, làm thêm']], mode === 'weekly' ? 'LIFE' : 'STUDY');
+
+    // Nhiều ca giờ cho chế độ Lịch cố định / Part-time (mỗi ca chọn được nhiều thứ cùng lúc)
+    const shifts = [{ days: new Set([dow(date)]), startTime: hhmm(start), endTime: hhmm(Math.min(start + 90, END)) }];
+    const shiftsList = h('div', { className: 'shift-list' });
+    const shiftSummary = h('p', { className: 'small muted' });
+    const addShiftBtn = h('button', {
+      type: 'button',
+      className: 'btn slim',
+      onclick: () => {
+        shifts.push({ days: new Set(), startTime: '08:00', endTime: '12:00' });
+        renderShifts();
+      },
+    }, icon('plus', 16), 'Thêm ca giờ khác');
+    const weeklyBox = h('div', { className: 'weekly-box' }, shiftsList, h('div', { className: 'shift-foot' }, addShiftBtn, shiftSummary));
+
+    function renderShifts() {
+      const totalSlots = shifts.reduce((sum, s) => sum + s.days.size, 0);
+      shiftSummary.textContent = totalSlots ? `Tổng: ${totalSlots} buổi cố định mỗi tuần` : 'Chọn ít nhất 1 thứ trong tuần';
+      shiftsList.replaceChildren(...shifts.map((sh, idx) => {
+        const st = h('input', { type: 'time', value: sh.startTime, step: 900, 'aria-label': 'Giờ bắt đầu ca', onchange: () => { sh.startTime = st.value; if (en.value <= st.value) { en.value = hhmm(Math.min(mins(st.value) + 90, 1439)); sh.endTime = en.value; } } });
+        const en = h('input', { type: 'time', value: sh.endTime, step: 900, 'aria-label': 'Giờ kết thúc ca', onchange: () => { sh.endTime = en.value; } });
+        return h('div', { className: 'shift-card' },
+          h('div', { className: 'shift-top' },
+            h('span', { className: 'small muted' }, shifts.length > 1 ? `Ca ${idx + 1}: chọn các thứ` : 'Chọn các thứ lặp lại hằng tuần'),
+            shifts.length > 1 && iconBtn('trash', 'Xóa ca này', () => { shifts.splice(idx, 1); renderShifts(); })),
+          h('div', { className: 'day-picks', role: 'group', 'aria-label': 'Chọn các thứ' },
+            [1, 2, 3, 4, 5, 6, 7].map((dayNum) => {
+              const on = sh.days.has(dayNum);
+              return h('button', {
+                type: 'button',
+                className: 'day-pill' + (on ? ' on' : ''),
+                'aria-pressed': String(on),
+                onclick: () => { on ? sh.days.delete(dayNum) : sh.days.add(dayNum); renderShifts(); },
+              }, SHORT_DAYS[dayNum]);
+            })),
+          h('div', { className: 'row' }, field('Bắt đầu', st), field('Kết thúc', en)));
+      }));
+    }
+
     const body = () => ({ title: title.value, date: day.value, startTime: t1.value, endTime: t2.value });
     let seq = 0;
 
     async function refresh() {
       if (mode !== 'urgent') return;
+      if (!day.value || !t1.value || !t2.value || t1.value >= t2.value) {
+        preview.replaceChildren(h('p', { className: 'muted' }, 'Chọn ngày và giờ kết thúc sau giờ bắt đầu để xem trước ảnh hưởng.'));
+        return;
+      }
       const my = ++seq;
       let kids;
       try {
@@ -244,7 +328,7 @@ export async function calendarPage(box, { refreshBadge }) {
         kids = [
           h('h3', {}, r.changes.length ? `Sẽ dời ${r.changes.length} việc${late ? `, ${late} việc trễ hạn` : ', tất cả vẫn kịp hạn'}` : 'Không việc nào bị ảnh hưởng'),
           r.changes.length > 0 && h('ul', {}, r.changes.map(moveRow)),
-          ...r.conflicts.map((c) => h('p', { className: 'move bad' }, `Trùng giờ với ${c.title} (${c.startTime}–${c.endTime}). Lịch cố định không tự dời.`)),
+          ...r.conflicts.map((c) => h('p', { className: 'move' }, `Trùng giờ với ${c.title} (${c.startTime}–${c.endTime}). Lịch cố định giữ nguyên các tuần sau, buổi này sẽ hiển thị song song cạnh lịch học.`)),
         ];
       } catch (e) {
         kids = [h('p', { className: 'muted' }, e.message)];
@@ -254,12 +338,14 @@ export async function calendarPage(box, { refreshBadge }) {
 
     const sync = () => {
       const urgent = mode === 'urgent';
-      dayBox.hidden = preview.hidden = !urgent;
-      weekdayBox.hidden = kind.hidden = urgent;
-      for (const el of [dayBox, weekdayBox, kind, preview]) el.style.display = el.hidden ? 'none' : '';
+      dayBox.hidden = urgentTimeRow.hidden = urgentHint.hidden = preview.hidden = !urgent;
+      weeklyBox.hidden = kind.hidden = urgent;
+      for (const el of [dayBox, urgentTimeRow, urgentHint, preview, weeklyBox, kind]) el.style.display = el.hidden ? 'none' : '';
+      title.placeholder = urgent ? 'Ví dụ: Họp nhóm, Kiểm tra giữa kỳ Cloud' : 'Ví dụ: Làm thêm quán cà phê, Tập gym';
+      if (!urgent) renderShifts();
       if (d) {
-        d.heading.textContent = urgent ? 'Có lịch đột xuất' : 'Thêm lịch cố định';
-        d.ok.textContent = urgent ? 'Thêm và dời lịch' : 'Thêm vào mọi tuần';
+        d.heading.textContent = urgent ? 'Lịch đột xuất / Kiểm tra' : 'Thêm lịch cố định / Part-time';
+        d.ok.textContent = urgent ? 'Thêm và dời lịch' : 'Lưu vào mọi tuần';
         d.ok.className = 'btn ' + (urgent ? 'urgent solid' : 'primary');
       }
       refresh();
@@ -268,21 +354,39 @@ export async function calendarPage(box, { refreshBadge }) {
     d = openDialog({
       title: ' ', submit: ' ',
       body: [
-        chips('Lặp lại', 'mode', [['urgent', 'Chỉ một lần'], ['weekly', 'Hằng tuần']], mode, (e) => { mode = e.target.value; sync(); }),
-        field('Tên', title), dayBox, weekdayBox, h('div', { className: 'row' }, field('Bắt đầu', t1), field('Kết thúc', t2)), kind, preview,
+        chips('Loại lịch', 'mode', [['urgent', '1 lần (Đột xuất / Thi)'], ['weekly', 'Hằng tuần (Cố định / Part-time)']], mode, (e) => { mode = e.target.value; sync(); }),
+        field('Tên', title), urgentHint, dayBox, urgentTimeRow, kind, weeklyBox, preview,
       ],
       onSubmit: async (form) => {
         const urgent = mode === 'urgent';
-        const r = urgent ? await api.post('/schedule/urgent', body())
-          : await api.post('/slots', { title: title.value, category: form.elements.cat.value, dayOfWeek: +weekday.value, startTime: t1.value, endTime: t2.value });
-        effect = { moved: new Set(r.changes.map((c) => c.taskId)) };
-        const late = r.changes.some((c) => c.isOverdue);
-        notice = r.changes.length ? { bad: late, title: `Đã dời ${r.changes.length} việc vì "${r.slot.title}"`, rows: r.changes.map(moveRow) } : null;
         if (urgent) {
+          const r = await api.post('/schedule/urgent', body());
+          effect = { moved: new Set(r.changes.map((c) => c.taskId)) };
+          const late = r.changes.some((c) => c.isOverdue);
+          notice = r.changes.length ? { bad: late, title: `Đã dời ${r.changes.length} việc vì "${r.slot.title}"`, rows: r.changes.map(moveRow) } : null;
           from = mondayOf(r.slot.date);
           picked = r.slot.date;
+          toast(`Đã thêm "${r.slot.title}"`);
+          await load();
+          return;
         }
-        toast(`Đã thêm "${r.slot.title}"`);
+        const name = title.value.trim();
+        if (!name) throw new Error('Bạn chưa nhập tên lịch.');
+        const cat = form.elements.cat.value;
+        const slotsPayload = [];
+        for (const sh of shifts) {
+          if (!sh.startTime || !sh.endTime || sh.startTime >= sh.endTime) throw new Error('Giờ kết thúc phải sau giờ bắt đầu.');
+          for (const dayOfWeek of [...sh.days].sort((a, b) => a - b)) {
+            slotsPayload.push({ title: name, category: cat, dayOfWeek, startTime: sh.startTime, endTime: sh.endTime });
+          }
+        }
+        if (!slotsPayload.length) throw new Error('Hãy chọn ít nhất 1 thứ trong tuần.');
+        const r = await api.post('/slots/bulk', { slots: slotsPayload });
+        if (!r.added.length && r.skipped.length) throw new Error(r.skipped[0].reason);
+        effect = { moved: new Set(r.changes.map((c) => c.taskId)) };
+        const late = r.changes.some((c) => c.isOverdue);
+        notice = r.changes.length ? { bad: late, title: `Đã dời ${r.changes.length} việc vì "${name}"`, rows: r.changes.map(moveRow) } : null;
+        toast(r.skipped.length ? `Đã thêm ${r.added.length} buổi, bỏ qua ${r.skipped.length} buổi trùng giờ.` : `Đã thêm ${r.added.length} buổi cố định hằng tuần.`);
         await load();
       },
     });

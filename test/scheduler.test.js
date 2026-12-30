@@ -122,3 +122,12 @@ test('quy đổi nhãn thứ tiếng Việt và 12 tiết UTE không bị lệch
     ],
   );
 });
+
+test('việc chia nhiều buổi (splitGroup) tự rải mỗi ngày 1 buổi khi còn dư ngày', () => {
+  const tasks = [1, 2, 3].map((i) =>
+    task(`on-${i}`, { durationMin: 90, splitGroup: 'g-cloud', deadline: '2027-01-03T22:00' }),
+  );
+  const { placed } = autoSchedule({ tasks, slots: [], now });
+  assert.equal(placed.length, 3);
+  assert.deepEqual(placed.map((b) => b.date), ['2026-12-28', '2026-12-29', '2026-12-30']);
+});

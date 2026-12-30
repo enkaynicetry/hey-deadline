@@ -202,3 +202,21 @@ test('nhập nhiều buổi học (bulk): lưu buổi hợp lệ và bỏ qua bu
   assert.equal(res.body.added.length, 1);
   assert.equal(res.body.skipped.length, 1);
 });
+
+test('chia nhỏ việc dài (POST /api/tasks/split) tạo chuỗi buổi cùng splitGroup', async () => {
+  const deadline = `${addDays(nowVN().slice(0, 10), 6)}T22:00`;
+  const res = await call('POST', '/api/tasks/split', {
+    title: 'Ôn thi giữa kỳ Cloud',
+    subject: 'Cloud Computing',
+    totalMin: 360,
+    sessionMin: 90,
+    priority: 'HIGH',
+    deadline,
+    important: true,
+  });
+  assert.equal(res.status, 201);
+  assert.equal(res.body.tasks.length, 4);
+  assert.ok(res.body.splitGroup);
+  assert.ok(res.body.tasks.every((t) => t.durationMin === 90 && t.splitGroup === res.body.splitGroup));
+  assert.equal(res.body.tasks[0].title, 'Ôn thi giữa kỳ Cloud (Buổi 1/4)');
+});
