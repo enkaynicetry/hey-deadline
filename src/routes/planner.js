@@ -7,6 +7,7 @@ const v = require('./validate');
 const { nowVN, addDays, dayOfWeek, mondayOf, toMin } = require('../core/time');
 const { autoSchedule, insertSlot, freeMinutes, spanOf } = require('../core/scheduler');
 const { makeLog } = require('../core/logs');
+const { computeStats } = require('../core/stats');
 const gemini = require('../core/gemini');
 
 const r = Router();
@@ -237,9 +238,11 @@ r.post('/schedule/urgent', async (req, res) => {
 
 r.post('/schedule/ai-advice', async (req, res) => {
   const data = await loadAll(req.user.id);
+  const logs = await db.list(req.user.id, 'log');
+  const stats = computeStats({ logs, now: data.now, weeks: 4 });
   const from = mondayOf(req.body.from ? v.date(req.body.from) : data.now.slice(0, 10));
   const week = weekView(data, from);
-  res.json(await gemini.adviseSchedule({ ...data, blocks: week.blocks.filter((b) => b.status !== 'DONE'), week }));
+  res.json(await gemini.adviseSchedule({ ...data, blocks: week.blocks.filter((b) => b.status !== 'DONE'), week, stats }));
 });
 
 
