@@ -11,10 +11,15 @@ const RULES = {
   dailyCapMin: 240, // tối đa số phút tự xếp mỗi ngày
   soonMin: 48 * 60, // còn dưới 48 giờ thì được xếp trước
 };
+const DEFAULT_REST = [
+  { label: 'Ăn trưa, nghỉ trưa', startTime: '11:45', endTime: '12:45' },
+  { label: 'Nấu ăn, ăn tối', startTime: '17:45', endTime: '19:15' },
+];
 const RANK = { HIGH: 0, MEDIUM: 1, LOW: 2 };
 
 const spanOf = (b) => ({ start: toMin(`${b.date}T${b.startTime}`), end: toMin(`${b.date}T${b.endTime}`) });
 const overlaps = (a, b) => a.start < b.end && b.start < a.end;
+const restOnDate = (restWindows = [], date) => restWindows.map((w) => spanOf({ ...w, date }));
 
 /** Các khoảng bận của lịch cố định và lịch đột xuất trong một ngày. */
 function slotsOnDate(slots, date) {
@@ -38,7 +43,7 @@ function sortTasks(tasks, now) {
 }
 
 /** Tìm chỗ trống sớm nhất cho một việc. Trả về {start, end} hoặc null. */
-function findGap(task, { slots, blocks, now, until, breakMin, capMin, noSameGroup = false }) {
+function findGap(task, { slots, blocks, restWindows = [], now, until, breakMin, capMin, noSameGroup = false, useRest = true }) {
   const today = now.slice(0, 10);
   const from = Math.ceil(toMin(now) / RULES.stepMin) * RULES.stepMin;
   for (let i = 0; i < RULES.horizonDays; i++) {
@@ -53,7 +58,8 @@ function findGap(task, { slots, blocks, now, until, breakMin, capMin, noSameGrou
     const used = sameDay.reduce((sum, b) => sum + b.end - b.start, 0);
     if (used + task.durationMin > capMin) continue;
 
-    const busy = [...slotsOnDate(slots, date), ...sameDay].sort((a, b) => a.start - b.start);
+    const rest = useRest ? restOnDate(restWindows, date) : [];
+    const busy = [...slotsOnDate(slots, date), ...rest, ...sameDay].sort((a, b) => a.start - b.start);
     let start = Math.max(open, from);
     for (const b of busy) {
       if (start + task.durationMin + breakMin <= b.start) break;
@@ -69,8 +75,8 @@ function findGap(task, { slots, blocks, now, until, breakMin, capMin, noSameGrou
 /** Xếp một việc qua 3 mức: thoải mái -> sát giờ -> chấp nhận trễ hạn. */
 function placeTask(task, ctx) {
   const deadline = toMin(task.deadline);
-  const relaxed = { breakMin: RULES.breakMin, capMin: RULES.dailyCapMin, noSameGroup: true };
-  const tight = { breakMin: 0, capMin: Infinity, noSameGroup: false };
+  const relaxed = { breakMin: RULES.breakMin, capMin: RULES.dailyCapMin, noSameGroup: true, useRest: true };
+  const tight = { breakMin: 0, capMin: Infinity, noSameGroup: false, useRest: false };
   const gap =
     findGap(task, { ...ctx, ...relaxed, until: deadline }) ||
     findGap(task, { ...ctx, ...tight, until: deadline }) ||
@@ -89,16 +95,16 @@ function placeTask(task, ctx) {
   };
 }
 
-function placeOne({ task, slots, blocks = [], now }) {
+function placeOne({ task, slots, blocks = [], restWindows = [], now }) {
   const otherBlocks = blocks.filter((b) => b.taskId !== task.id);
-  return placeTask(task, { slots, blocks: otherBlocks, now });
+  return placeTask(task, { slots, blocks: otherBlocks, restWindows, now });
 }
 
-function placeAll(tasks, { slots, blocks, now }) {
+function placeAll(tasks, { slots, blocks, restWindows = [], now }) {
   const placed = [];
   const unplaced = [];
   for (const task of sortTasks(tasks, now)) {
-    const block = placeTask(task, { slots, blocks: [...blocks, ...placed], now });
+    const block = placeTask(task, { slots, blocks: [...blocks, ...placed], restWindows, now });
     if (block) placed.push(block);
     else unplaced.push(task);
   }
@@ -109,7 +115,7 @@ function placeAll(tasks, { slots, blocks, now }) {
  * Xếp lại toàn bộ việc chưa xong.
  * Giữ nguyên: block của việc đã xong và block đang diễn ra.
  */
-function autoSchedule({ tasks, slots, blocks = [], now }) {
+function autoSchedule({ tasks, slots, blocks = [], restWindows = [], now }) {
   const n = toMin(now);
   const done = new Set(tasks.filter((t) => t.status === 'DONE').map((t) => t.id));
   const kept = blocks.filter((b) => {
@@ -118,7 +124,7 @@ function autoSchedule({ tasks, slots, blocks = [], now }) {
   });
   const busyTasks = new Set(kept.map((b) => b.taskId));
   const todo = tasks.filter((t) => t.status !== 'DONE' && !busyTasks.has(t.id));
-  const { placed, unplaced } = placeAll(todo, { slots, blocks: kept, now });
+  const { placed, unplaced } = placeAll(todo, { slots, blocks: kept, restWindows, now });
   return { kept, placed, unplaced };
 }
 
@@ -126,7 +132,7 @@ function autoSchedule({ tasks, slots, blocks = [], now }) {
  * Thêm một khung giờ bận (đột xuất hoặc cố định) và dời các việc bị trùng.
  * Chỉ những việc bị trùng mới đổi giờ, phần còn lại giữ nguyên.
  */
-function insertSlot({ slot, tasks, slots, blocks, now }) {
+function insertSlot({ slot, tasks, slots, blocks, restWindows = [], now }) {
   const n = toMin(now);
   const byId = new Map(tasks.map((t) => [t.id, t]));
   const hit = blocks.filter((b) => {
@@ -135,7 +141,7 @@ function insertSlot({ slot, tasks, slots, blocks, now }) {
     return task && task.status !== 'DONE' && span.end > n && slotsOnDate([slot], b.date).some((s) => overlaps(span, s));
   });
   const rest = blocks.filter((b) => !hit.includes(b));
-  const { placed } = placeAll(hit.map((b) => byId.get(b.taskId)), { slots: [...slots, slot], blocks: rest, now });
+  const { placed } = placeAll(hit.map((b) => byId.get(b.taskId)), { slots: [...slots, slot], blocks: rest, restWindows, now });
 
   const when = (b) => ({ date: b.date, startTime: b.startTime, endTime: b.endTime });
   const changes = hit.map((from) => {
@@ -154,14 +160,14 @@ function conflictsOf(slot, slots) {
 }
 
 /** Số phút còn trống trong khoảng [from, from + days) tính từ hiện tại. */
-function freeMinutes({ slots, blocks, now, from, days = 7 }) {
+function freeMinutes({ slots, blocks, restWindows = [], now, from, days = 7 }) {
   let free = 0;
   for (let i = 0; i < days; i++) {
     const date = addDays(from, i);
     const start = Math.max(toMin(`${date}T${RULES.dayStart}`), toMin(now));
     const end = toMin(`${date}T${RULES.dayEnd}`);
     if (start >= end) continue;
-    const busy = [...slotsOnDate(slots, date), ...blocks.filter((b) => b.date === date).map(spanOf)].sort((a, b) => a.start - b.start);
+    const busy = [...slotsOnDate(slots, date), ...restOnDate(restWindows, date), ...blocks.filter((b) => b.date === date).map(spanOf)].sort((a, b) => a.start - b.start);
     let cursor = start;
     for (const b of busy) {
       if (b.start > cursor) free += Math.min(b.start, end) - cursor;
@@ -172,4 +178,4 @@ function freeMinutes({ slots, blocks, now, from, days = 7 }) {
   return free;
 }
 
-module.exports = { RULES, autoSchedule, insertSlot, placeOne, freeMinutes, slotsOnDate, spanOf, overlaps };
+module.exports = { RULES, DEFAULT_REST, autoSchedule, insertSlot, placeOne, freeMinutes, slotsOnDate, spanOf, overlaps };

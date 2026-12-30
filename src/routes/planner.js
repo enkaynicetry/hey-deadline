@@ -8,6 +8,7 @@ const { nowVN, addDays, dayOfWeek, mondayOf, toMin } = require('../core/time');
 const { autoSchedule, insertSlot, freeMinutes, spanOf } = require('../core/scheduler');
 const { makeLog } = require('../core/logs');
 const { computeStats } = require('../core/stats');
+const { restWindowsOf } = require('../core/nudges');
 const gemini = require('../core/gemini');
 
 const r = Router();
@@ -15,8 +16,13 @@ const PRIORITY = ['HIGH', 'MEDIUM', 'LOW'];
 
 
 async function loadAll(userId) {
-  const [tasks, slots, blocks] = await Promise.all(['task', 'slot', 'block'].map((k) => db.list(userId, k)));
-  return { tasks, slots, blocks, now: nowVN() };
+  const [tasks, slots, blocks, settings] = await Promise.all([
+    db.list(userId, 'task'),
+    db.list(userId, 'slot'),
+    db.list(userId, 'block'),
+    db.get(userId, 'settings', 'default'),
+  ]);
+  return { tasks, slots, blocks, restWindows: restWindowsOf(settings), now: nowVN() };
 }
 const newBlock = (userId, b) => ({ id: randomUUID(), userId, ...b });
 const setStatus = (tasks, ids, status) => tasks.filter((t) => ids.has(t.id) && t.status !== status).map((t) => ({ ...t, status }));
@@ -220,13 +226,13 @@ r.delete('/tasks/:id', async (req, res) => {
 });
 
 // ---------- Lịch tuần ----------
-function weekView({ tasks, slots, blocks, now }, from) {
+function weekView({ tasks, slots, blocks, restWindows = [], now }, from) {
   const to = addDays(from, 6);
   const inWeek = (d) => d >= from && d <= to;
   const byId = new Map(tasks.map((t) => [t.id, t]));
   const weekBlocks = blocks.filter((b) => inWeek(b.date)).map((b) => ({ ...b, status: byId.get(b.taskId)?.status }));
   return {
-    from, to, now,
+    from, to, now, restWindows,
     days: Array.from({ length: 7 }, (_, i) => {
       const date = addDays(from, i);
       return {
@@ -237,7 +243,7 @@ function weekView({ tasks, slots, blocks, now }, from) {
     }),
     slots: slots.filter((s) => s.isRecurring || inWeek(s.date)),
     blocks: weekBlocks,
-    freeMin: freeMinutes({ slots, blocks, now, from }),
+    freeMin: freeMinutes({ slots, blocks, restWindows, now, from }),
   };
 }
 

@@ -55,7 +55,7 @@ test('dữ liệu sai thì trả 400 kèm câu giải thích', async () => {
   assert.equal(bad.status, 400);
   assert.match(bad.body.error, /tên việc/);
   assert.equal((await call('POST', '/api/slots', { title: 'x', category: 'STUDY', dayOfWeek: 1, startTime: '11:00', endTime: '10:00' })).status, 400);
-  assert.equal((await call('POST', '/api/slots', { title: 'x', category: 'STUDY', dayOfWeek: 1, startTime: '08:00', endTime: '09:00' })).status, 409);
+  assert.equal((await call('POST', '/api/slots', { title: 'x', category: 'STUDY', dayOfWeek: 1, startTime: '13:00', endTime: '14:00' })).status, 409);
 });
 
 test('đổi thời lượng thì gỡ giờ cũ, đánh dấu xong thì giữ trạng thái', async () => {
@@ -194,8 +194,8 @@ test('tài liệu mở rộng: tạo bộ trắc nghiệm mới, chat hỏi đá
 test('nhập nhiều buổi học (bulk): lưu buổi hợp lệ và bỏ qua buổi trùng giờ', async () => {
   const res = await call('POST', '/api/slots/bulk', {
     slots: [
-      { title: 'Môn trùng giờ', category: 'STUDY', dayOfWeek: 1, startTime: '08:00', endTime: '09:00' },
-      { title: 'Kỹ thuật phần mềm', category: 'STUDY', dayOfWeek: 5, startTime: '12:45', endTime: '15:00' },
+      { title: 'Môn trùng giờ', category: 'STUDY', dayOfWeek: 1, startTime: '13:00', endTime: '14:00' },
+      { title: 'Kỹ thuật phần mềm', category: 'STUDY', dayOfWeek: 5, startTime: '16:15', endTime: '17:30' },
     ],
   });
   assert.equal(res.status, 201);

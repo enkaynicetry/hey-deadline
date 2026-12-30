@@ -42,6 +42,17 @@ r.put('/settings', async (req, res) => {
   }
   if ('dailyTime' in b) next.dailyTime = checkTime(b.dailyTime, 'nhắc mỗi tối');
 
+  if ('restOn' in b) {
+    if (typeof b.restOn !== 'boolean') throw fail(400, 'Cài đặt bật/tắt giờ nghỉ trưa/ăn tối chưa đúng.');
+    next.restOn = b.restOn;
+  }
+  if ('lunchStart' in b) next.lunchStart = checkTime(b.lunchStart, 'bắt đầu nghỉ trưa');
+  if ('lunchEnd' in b) next.lunchEnd = checkTime(b.lunchEnd, 'kết thúc nghỉ trưa');
+  if (next.lunchStart >= next.lunchEnd) throw fail(400, 'Giờ kết thúc nghỉ trưa phải sau giờ bắt đầu.');
+  if ('dinnerStart' in b) next.dinnerStart = checkTime(b.dinnerStart, 'bắt đầu ăn tối');
+  if ('dinnerEnd' in b) next.dinnerEnd = checkTime(b.dinnerEnd, 'kết thúc ăn tối');
+  if (next.dinnerStart >= next.dinnerEnd) throw fail(400, 'Giờ kết thúc ăn tối phải sau giờ bắt đầu.');
+
   await db.put('settings', next);
   res.json(next);
 });

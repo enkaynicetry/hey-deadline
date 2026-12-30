@@ -7,6 +7,11 @@ const DEFAULT_SETTINGS = {
   weeklyTime: '20:00',
   dailyOn: true,
   dailyTime: '21:00',
+  restOn: true,
+  lunchStart: '11:45',
+  lunchEnd: '12:45',
+  dinnerStart: '17:45',
+  dinnerEnd: '19:15',
   weeklySeen: null,
   dailySeen: null,
   weeklyMailed: null,
@@ -15,6 +20,20 @@ const DEFAULT_SETTINGS = {
 
 function normalizeSettings(raw) {
   return { ...DEFAULT_SETTINGS, ...(raw || {}) };
+}
+
+/** Khung giờ ăn trưa (1h) và nấu ăn tối (1h30) để bộ xếp lịch tự chừa ra. */
+function restWindowsOf(rawSettings) {
+  const s = normalizeSettings(rawSettings);
+  if (!s.restOn) return [];
+  const out = [];
+  if (s.lunchStart && s.lunchEnd && s.lunchStart < s.lunchEnd) {
+    out.push({ key: 'lunch', label: 'Nghỉ trưa', startTime: s.lunchStart, endTime: s.lunchEnd });
+  }
+  if (s.dinnerStart && s.dinnerEnd && s.dinnerStart < s.dinnerEnd) {
+    out.push({ key: 'dinner', label: 'Nấu ăn & ăn tối', startTime: s.dinnerStart, endTime: s.dinnerEnd });
+  }
+  return out;
 }
 
 /**
@@ -74,4 +93,4 @@ function computeNudges({ settings, tasks = [], blocks = [], logs = [], now, chan
   return list;
 }
 
-module.exports = { DEFAULT_SETTINGS, normalizeSettings, computeNudges };
+module.exports = { DEFAULT_SETTINGS, normalizeSettings, restWindowsOf, computeNudges };

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { autoSchedule, insertSlot, placeOne, spanOf, overlaps, slotsOnDate, RULES } = require('../src/core/scheduler');
+const { autoSchedule, insertSlot, placeOne, DEFAULT_REST, spanOf, overlaps, slotsOnDate, RULES } = require('../src/core/scheduler');
 const { nowVN, dayOfWeek, mondayOf } = require('../src/core/time');
 const { parseDayLabel, normalizeTimetable } = require('../src/core/gemini');
 
@@ -130,4 +130,10 @@ test('việc chia nhiều buổi (splitGroup) tự rải mỗi ngày 1 buổi kh
   const { placed } = autoSchedule({ tasks, slots: [], now });
   assert.equal(placed.length, 3);
   assert.deepEqual(placed.map((b) => b.date), ['2026-12-28', '2026-12-29', '2026-12-30']);
+});
+
+test('tự chừa giờ nghỉ trưa (11:45–12:45) và nấu ăn tối (17:45–19:15) khi xếp lịch thoải mái', () => {
+  // Lịch sáng 07:30–10:45 -> 11:00–12:00 sẽ chạm nghỉ trưa 11:45–12:45 -> phải nhảy sang sau 12:45 (13:00–14:00)
+  const { placed } = autoSchedule({ tasks: [task('a', { durationMin: 60 })], slots: [slot()], restWindows: DEFAULT_REST, now });
+  assert.equal(at(placed[0]), '2026-12-28 13:00-14:00');
 });

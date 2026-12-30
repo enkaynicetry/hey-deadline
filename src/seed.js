@@ -29,7 +29,7 @@ async function seed() {
     const t2 = tasks[5];
     await db.put(
       'block',
-      own({ taskId: t1.id, title: t1.title, priority: t1.priority, date: yesterday, startTime: '15:30', endTime: '17:00', isOverdue: false }),
+      own({ taskId: t1.id, title: t1.title, priority: t1.priority, date: yesterday, startTime: '13:30', endTime: '15:00', isOverdue: false }),
       own({ taskId: t2.id, title: t2.title, priority: t2.priority, date: yesterday, startTime: '19:30', endTime: '21:00', isOverdue: false }),
     );
   }

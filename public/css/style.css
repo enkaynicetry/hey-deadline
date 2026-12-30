@@ -114,6 +114,9 @@ main { padding: 22px 24px 32px; outline: 0; }
 .col { position: relative; height: calc(var(--h) * 15.5); border-left: 1px solid var(--rule-soft); background: repeating-linear-gradient(var(--rule-soft) 0 1px, transparent 1px var(--h)); cursor: cell; }
 .col.today { background-color: #f8fbf6; }
 .col.past { background-color: #fafbfa; }
+.rest-band { position: absolute; left: 0; right: 0; top: calc(var(--h) * var(--t)); height: calc(var(--h) * var(--l)); pointer-events: none; background: repeating-linear-gradient(-45deg, rgb(242 209 92 / .13) 0 6px, rgb(242 209 92 / .05) 6px 12px); border-block: 1px dashed rgb(198 164 42 / .35); display: flex; align-items: center; padding: 0 5px; overflow: hidden; }
+.rest-band span { font-size: 11px; font-weight: 500; color: #8c7011; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.REST { background: repeating-linear-gradient(-45deg, rgb(242 209 92 / .35) 0 4px, rgb(242 209 92 / .12) 4px 8px); border: 1px dashed #c6a42a; }
 .now { position: absolute; left: -1px; right: 0; height: 2px; background: var(--red); z-index: 3; pointer-events: none; }
 .now::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
 .ev { position: absolute; left: calc(2px + (100% - 4px) * var(--col, 0) / var(--cols, 1)); width: calc((100% - 4px) / var(--cols, 1) - 1px); top: calc(var(--h) * var(--t) + 1px); height: calc(var(--h) * var(--l) - 2px); padding: 4px 5px; border: 0; border-radius: 6px; overflow: hidden; text-align: left; font-size: 12.5px; line-height: 1.28; display: flex; flex-direction: column; gap: 1px; transition: box-shadow .15s; }

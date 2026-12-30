@@ -6,6 +6,7 @@ const v = require('./validate');
 const { nowVN, toMin, fromMin } = require('../core/time');
 const { placeOne, spanOf } = require('../core/scheduler');
 const { REASONS, makeLog } = require('../core/logs');
+const { restWindowsOf } = require('../core/nudges');
 
 const r = Router();
 
@@ -89,8 +90,12 @@ r.post('/', async (req, res) => {
   await db.put('log', log);
   await db.remove(userId, 'block', block.id);
 
-  const [slots, allBlocks] = await Promise.all([db.list(userId, 'slot'), db.list(userId, 'block')]);
-  const placed = placeOne({ task: nextTask, slots, blocks: allBlocks, now });
+  const [slots, allBlocks, settings] = await Promise.all([
+    db.list(userId, 'slot'),
+    db.list(userId, 'block'),
+    db.get(userId, 'settings', 'default'),
+  ]);
+  const placed = placeOne({ task: nextTask, slots, blocks: allBlocks, restWindows: restWindowsOf(settings), now });
 
   let newBlock = null;
   if (placed) {

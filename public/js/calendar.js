@@ -152,10 +152,22 @@ export async function calendarPage(box, { refreshBadge }) {
       d.deadlines.length > 2 && h('span', { className: 'due', title: d.deadlines.slice(1).map((x) => x.title).join(', ') }, `và ${d.deadlines.length - 1} hạn khác`)));
 
     let n = 0;
-    const cols = week.days.map((d) => {
+    const restWindows = Array.isArray(week.restWindows) ? week.restWindows : [];
+    const cols = week.days.map((d, colIdx) => {
       const slots = week.slots.filter((s) => (s.isRecurring ? s.dayOfWeek === d.dayOfWeek : s.date === d.date));
       const slotLayout = layoutOverlaps(slots);
       const blocks = week.blocks.filter((b) => b.date === d.date).sort((a, b) => a.startTime.localeCompare(b.startTime));
+      const restBands = restWindows.map((w) => {
+        const a = Math.max(mins(w.startTime), START);
+        const b = Math.min(mins(w.endTime), END);
+        if (b <= a) return null;
+        return h('div', {
+          className: 'rest-band',
+          'aria-hidden': 'true',
+          title: `${w.label} (${w.startTime}–${w.endTime})`,
+          style: { '--t': (a - START) / 60, '--l': (b - a) / 60 },
+        }, colIdx === 0 || d.date === picked ? h('span', {}, w.label) : '');
+      });
       const col = h('div', { className: `col${d.date === today() ? ' today' : d.date < today() ? ' past' : ''}`, 'data-date': d.date, onclick: (e) => {
         if (e.target !== col) return;
         const r = col.getBoundingClientRect();
@@ -163,6 +175,7 @@ export async function calendarPage(box, { refreshBadge }) {
         const past = `${d.date}T${hhmm(Math.min(at + 60, END))}` <= nowVN();
         busyDialog({ mode: past ? 'weekly' : 'urgent', date: d.date, start: Math.min(at, END - 60) });
       } },
+        restBands,
         slots.map((s) => {
           const pos = slotLayout.get(s) || { col: 0, cols: 1 };
           return event(s, s.category, { onclick: () => slotDialog(s), col: pos.col, cols: pos.cols });
@@ -191,7 +204,7 @@ export async function calendarPage(box, { refreshBadge }) {
   }
 
   const legend = () => h('div', { className: 'key-bar' },
-    h('div', { className: 'key' }, [['HIGH', 'Việc ưu tiên cao'], ['MEDIUM', 'vừa'], ['LOW', 'thấp'], ['STUDY', 'Giờ học'], ['LIFE', 'Sinh hoạt, làm thêm'], ['URGENT', 'Đột xuất / Kiểm tra']].map(([c, t]) => h('span', {}, h('i', { className: c }), t))),
+    h('div', { className: 'key' }, [['HIGH', 'Việc ưu tiên cao'], ['MEDIUM', 'vừa'], ['LOW', 'thấp'], ['STUDY', 'Giờ học'], ['LIFE', 'Sinh hoạt, làm thêm'], ['REST', 'Nghỉ trưa / Ăn tối'], ['URGENT', 'Đột xuất / Kiểm tra']].map(([c, t]) => h('span', {}, h('i', { className: c }), t))),
     h('button', { type: 'button', className: 'btn slim', onclick: () => busyDialog({ mode: 'weekly', date: picked || today() }) }, icon('plus', 16), 'Lịch cố định / Part-time'));
 
   function waitingPanel(waiting) {
