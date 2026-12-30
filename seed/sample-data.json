@@ -23,5 +23,40 @@
     { "title": "Đóng tiền trọ", "subject": "Sinh hoạt", "durationMin": 30, "priority": "HIGH", "deadlineInDays": 1, "time": "20:00", "important": true },
     { "title": "Tổng vệ sinh phòng", "subject": "Sinh hoạt", "durationMin": 60, "priority": "LOW", "deadlineInDays": 6, "time": "20:00", "important": false }
   ],
-  "documents": [{ "file": "De-cuong-on-tap-Cloud-Computing.md", "subject": "Cloud Computing" }]
+  "logsNote": "Nhật ký mẫu cho demo, không phải số liệu thật. weeksAgo tính từ tuần hiện tại, nên demo ngày nào cũng có đủ 3 tuần trước đó.",
+  "logs": [
+    { "weeksAgo": 3, "dayOfWeek": 1, "startTime": "15:30", "plannedMin": 90, "title": "Bài tập ER: quản lý thư viện", "subject": "Cơ sở dữ liệu", "priority": "MEDIUM", "dueInDays": 0, "dueTime": "23:59", "result": "DONE", "actualMin": 120 },
+    { "weeksAgo": 3, "dayOfWeek": 1, "startTime": "19:30", "plannedMin": 120, "title": "Lab 1: tạo máy ảo", "subject": "Cloud Computing", "priority": "HIGH", "dueInDays": 3, "dueTime": "22:00", "result": "MISSED", "reason": "URGENT" },
+    { "weeksAgo": 3, "dayOfWeek": 2, "startTime": "10:00", "plannedMin": 60, "title": "Từ vựng unit 5", "subject": "Tiếng Anh 3", "priority": "LOW", "dueInDays": 2, "dueTime": "09:00", "result": "DONE", "actualMin": 50 },
+    { "weeksAgo": 3, "dayOfWeek": 3, "startTime": "08:00", "plannedMin": 120, "title": "Lab 1: tạo máy ảo", "subject": "Cloud Computing", "priority": "HIGH", "dueInDays": 1, "dueTime": "22:00", "result": "DONE", "actualMin": 130 },
+    { "weeksAgo": 3, "dayOfWeek": 3, "startTime": "20:00", "plannedMin": 90, "title": "Đọc chương định tuyến", "subject": "Mạng máy tính", "priority": "MEDIUM", "dueInDays": 6, "dueTime": "07:30", "result": "PARTIAL", "remainingMin": 45, "reason": "TIRED" },
+    { "weeksAgo": 3, "dayOfWeek": 5, "startTime": "14:00", "plannedMin": 120, "title": "Form quản lý sinh viên", "subject": "Lập trình Windows", "priority": "MEDIUM", "dueInDays": 1, "dueTime": "23:59", "result": "DONE", "actualMin": 140 },
+    { "weeksAgo": 3, "dayOfWeek": 5, "startTime": "20:00", "plannedMin": 45, "title": "Đọc chương định tuyến", "subject": "Mạng máy tính", "priority": "MEDIUM", "dueInDays": 4, "dueTime": "07:30", "result": "MISSED", "reason": "URGENT" },
+    { "weeksAgo": 3, "dayOfWeek": 6, "startTime": "15:00", "plannedMin": 90, "title": "Bài tập đại số quan hệ", "subject": "Cơ sở dữ liệu", "priority": "HIGH", "dueInDays": 2, "dueTime": "12:00", "result": "PARTIAL", "remainingMin": 60, "reason": "UNDERESTIMATED" },
+    { "weeksAgo": 2, "dayOfWeek": 1, "startTime": "11:00", "plannedMin": 60, "title": "Bài tập đại số quan hệ", "subject": "Cơ sở dữ liệu", "priority": "HIGH", "dueInDays": 0, "dueTime": "12:00", "result": "DONE", "actualMin": 85 },
+    { "weeksAgo": 2, "dayOfWeek": 1, "startTime": "19:30", "plannedMin": 90, "title": "Cấu hình VLAN", "subject": "Mạng máy tính", "priority": "MEDIUM", "dueInDays": 1, "dueTime": "07:30", "result": "DONE", "actualMin": 80 },
+    { "weeksAgo": 2, "dayOfWeek": 2, "startTime": "14:00", "plannedMin": 90, "title": "Tóm tắt chương 2", "subject": "Cloud Computing", "priority": "LOW", "dueInDays": 3, "dueTime": "22:00", "result": "DONE", "actualMin": 90 },
+    { "weeksAgo": 2, "dayOfWeek": 3, "startTime": "19:30", "plannedMin": 120, "title": "Kết nối CSDL bằng ADO.NET", "subject": "Lập trình Windows", "priority": "HIGH", "dueInDays": 2, "dueTime": "23:59", "result": "PARTIAL", "remainingMin": 90, "reason": "UNDERESTIMATED" },
+    { "weeksAgo": 2, "dayOfWeek": 4, "startTime": "13:00", "plannedMin": 60, "title": "Chuẩn bị bài nói", "subject": "Tiếng Anh 3", "priority": "MEDIUM", "dueInDays": 7, "dueTime": "09:00", "result": "MISSED", "reason": "FORGOT" },
+    { "weeksAgo": 2, "dayOfWeek": 5, "startTime": "11:00", "plannedMin": 90, "title": "Kết nối CSDL bằng ADO.NET", "subject": "Lập trình Windows", "priority": "HIGH", "dueInDays": 0, "dueTime": "23:59", "result": "DONE", "actualMin": 100 },
+    { "weeksAgo": 2, "dayOfWeek": 5, "startTime": "19:30", "plannedMin": 90, "title": "Viết truy vấn SQL nâng cao", "subject": "Cơ sở dữ liệu", "priority": "HIGH", "dueInDays": 1, "dueTime": "15:30", "result": "MISSED", "reason": "URGENT" },
+    { "weeksAgo": 2, "dayOfWeek": 6, "startTime": "14:00", "plannedMin": 90, "title": "Viết truy vấn SQL nâng cao", "subject": "Cơ sở dữ liệu", "priority": "HIGH", "dueInDays": 0, "dueTime": "15:30", "result": "DONE", "actualMin": 135 },
+    { "weeksAgo": 2, "dayOfWeek": 6, "startTime": "20:00", "plannedMin": 60, "title": "Dọn phòng, giặt đồ", "subject": "Sinh hoạt", "priority": "LOW", "dueInDays": 3, "dueTime": "20:00", "result": "MISSED", "reason": "TIRED" },
+    { "weeksAgo": 2, "dayOfWeek": 7, "startTime": "15:00", "plannedMin": 60, "title": "Chuẩn bị bài nói", "subject": "Tiếng Anh 3", "priority": "MEDIUM", "dueInDays": 4, "dueTime": "09:00", "result": "MISSED", "reason": "URGENT" },
+    { "weeksAgo": 1, "dayOfWeek": 1, "startTime": "16:00", "plannedMin": 120, "title": "Thiết kế lược đồ quan hệ", "subject": "Cơ sở dữ liệu", "priority": "HIGH", "dueInDays": 0, "dueTime": "23:59", "result": "DONE", "actualMin": 165 },
+    { "weeksAgo": 1, "dayOfWeek": 1, "startTime": "20:00", "plannedMin": 60, "title": "Ôn chia subnet", "subject": "Mạng máy tính", "priority": "MEDIUM", "dueInDays": 1, "dueTime": "07:30", "result": "DONE", "actualMin": 60 },
+    { "weeksAgo": 1, "dayOfWeek": 2, "startTime": "10:00", "plannedMin": 90, "title": "Lab 2: lưu trữ đối tượng", "subject": "Cloud Computing", "priority": "HIGH", "dueInDays": 2, "dueTime": "22:00", "result": "PARTIAL", "remainingMin": 60, "reason": "UNDERESTIMATED" },
+    { "weeksAgo": 1, "dayOfWeek": 2, "startTime": "13:00", "plannedMin": 30, "title": "Nghe podcast unit 6", "subject": "Tiếng Anh 3", "priority": "LOW", "dueInDays": 2, "dueTime": "09:00", "result": "DONE", "actualMin": 30 },
+    { "weeksAgo": 1, "dayOfWeek": 3, "startTime": "07:30", "plannedMin": 90, "title": "Sửa lỗi form sinh viên", "subject": "Lập trình Windows", "priority": "MEDIUM", "dueInDays": 0, "dueTime": "12:30", "result": "DONE", "actualMin": 90 },
+    { "weeksAgo": 1, "dayOfWeek": 3, "startTime": "19:30", "plannedMin": 60, "title": "Lab 2: lưu trữ đối tượng", "subject": "Cloud Computing", "priority": "HIGH", "dueInDays": 1, "dueTime": "22:00", "result": "DONE", "actualMin": 60 },
+    { "weeksAgo": 1, "dayOfWeek": 4, "startTime": "14:00", "plannedMin": 90, "title": "Viết báo cáo đồ án CSDL", "subject": "Cơ sở dữ liệu", "priority": "HIGH", "dueInDays": 1, "dueTime": "21:00", "result": "MISSED", "reason": "URGENT" },
+    { "weeksAgo": 1, "dayOfWeek": 5, "startTime": "19:30", "plannedMin": 90, "title": "Viết báo cáo đồ án CSDL", "subject": "Cơ sở dữ liệu", "priority": "HIGH", "dueInDays": 0, "dueTime": "21:00", "result": "DONE", "actualMin": 125 },
+    { "weeksAgo": 1, "dayOfWeek": 6, "startTime": "19:30", "plannedMin": 90, "title": "Đọc chương Container", "subject": "Cloud Computing", "priority": "LOW", "dueInDays": 6, "dueTime": "22:00", "result": "PARTIAL", "remainingMin": 45, "reason": "TIRED" },
+    { "weeksAgo": 1, "dayOfWeek": 7, "startTime": "08:00", "plannedMin": 90, "title": "Đề cương đồ án Cloud", "subject": "Cloud Computing", "priority": "HIGH", "dueInDays": 1, "dueTime": "07:30", "result": "DONE", "actualMin": 85 }
+  ],
+  "documents": [
+    { "file": "De-cuong-on-tap-Cloud-Computing.md", "subject": "Cloud Computing" },
+    { "file": "Tom-tat-chuan-hoa-CSDL.pdf", "subject": "Cơ sở dữ liệu" },
+    { "file": "Ghi-chu-chia-mang-con.png", "subject": "Mạng máy tính" }
+  ]
 }

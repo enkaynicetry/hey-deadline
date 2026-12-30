@@ -9,6 +9,14 @@ const START = 420; // 07:00
 const END = 1350; // 22:30
 let from = null; // thứ 2 của tuần đang xem
 let picked = null; // ngày đang chọn trên điện thoại
+let startCheckin = false; // mở hộp thoại đánh dấu ngay khi vào màn hình
+
+/** Đặt tuần (và ngày) sẽ hiện ở lần mở Lịch tuần kế tiếp. */
+export function openCalendar({ week, day, checkin = false }) {
+  from = week;
+  picked = day ?? (week === mondayOf(today()) ? today() : week);
+  startCheckin = checkin;
+}
 
 export async function calendarPage(box, { refreshBadge }) {
   from ??= mondayOf(today());
@@ -24,6 +32,8 @@ export async function calendarPage(box, { refreshBadge }) {
       api.get('/checkin').catch(() => []),
     ]);
     draw(week, tasks, pending);
+    if (startCheckin && pending.length) openCheckinDialog(pending, { onDone: handleCheckinDone });
+    startCheckin = false;
     effect = {};
     refreshBadge().catch(() => {});
   }
@@ -33,6 +43,15 @@ export async function calendarPage(box, { refreshBadge }) {
     advice = null;
     return load().catch((e) => toast(e.message, true));
   };
+
+  async function handleCheckinDone(summary) {
+    if (summary.rescheduled.length) {
+      effect = { moved: new Set(summary.rescheduled.map((c) => c.taskId)) };
+      const late = summary.rescheduled.some((c) => c.isOverdue);
+      notice = { bad: late, title: `Đã xếp lại giờ mới cho ${summary.rescheduled.length} việc`, rows: summary.rescheduled.map(moveRow) };
+    }
+    await load();
+  }
 
   function draw(week, tasks, pending = []) {
     const pendingById = new Map(pending.map((p) => [p.id, p]));
@@ -44,15 +63,6 @@ export async function calendarPage(box, { refreshBadge }) {
     const sentence = waiting.length
       ? `${waiting.length} việc chưa có giờ làm, cần ${dur(need)}. ${week.freeMin ? `Tuần này còn trống khoảng ${free} giờ.` : ''}`
       : `Mọi việc đã có giờ làm.${week.freeMin ? ` Tuần này còn trống khoảng ${free} giờ.` : ''}`;
-
-    const handleCheckinDone = async (summary) => {
-      if (summary.rescheduled.length) {
-        effect = { moved: new Set(summary.rescheduled.map((c) => c.taskId)) };
-        const late = summary.rescheduled.some((c) => c.isOverdue);
-        notice = { bad: late, title: `Đã xếp lại giờ mới cho ${summary.rescheduled.length} việc`, rows: summary.rescheduled.map(moveRow) };
-      }
-      await load();
-    };
 
     const auto = h('button', { className: 'btn' + (waiting.length ? ' primary' : ''), onclick: () => busy(auto, 'Đang xếp…', async () => {
       const r = await api.post('/schedule/auto');

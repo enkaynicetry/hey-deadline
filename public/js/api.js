@@ -25,12 +25,13 @@ async function call(method, url, body) {
     session.clear();
     dispatchEvent(new Event('app:logout'));
   }
-  throw new Error(data?.error || 'Máy chủ gặp lỗi. Hãy thử lại.');
+  throw Object.assign(new Error(data?.error || 'Máy chủ gặp lỗi. Hãy thử lại.'), { status: res.status });
 }
 
 export const api = {
   get: (u) => call('GET', u),
   post: (u, b = {}) => call('POST', u, b),
+  put: (u, b) => call('PUT', u, b),
   patch: (u, b) => call('PATCH', u, b),
   del: (u) => call('DELETE', u),
 };
