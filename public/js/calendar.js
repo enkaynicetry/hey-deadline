@@ -64,14 +64,21 @@ export async function calendarPage(box, { refreshBadge }) {
       ? `${waiting.length} việc chưa có giờ làm, cần ${dur(need)}. ${week.freeMin ? `Tuần này còn trống khoảng ${free} giờ.` : ''}`
       : `Mọi việc đã có giờ làm.${week.freeMin ? ` Tuần này còn trống khoảng ${free} giờ.` : ''}`;
 
-    const auto = h('button', { className: 'btn' + (waiting.length ? ' primary' : ''), onclick: () => busy(auto, 'Đang xếp…', async () => {
+    const auto = h('button', { className: 'btn' + (waiting.length ? ' primary' : ''), onclick: askThenSchedule }, icon('calendar'), waiting.length ? 'Xếp lịch cho tôi' : 'Xếp lại từ đầu');
+    const schedule = () => busy(auto, 'Đang xếp…', async () => {
       const r = await api.post('/schedule/auto');
       effect = { drop: true };
       const bad = [...r.late.map((b) => `${b.title}: xếp lúc ${b.startTime}, ${dayName(b.date).toLowerCase()}, sau hạn chót`), ...r.unplaced.map((t) => `${t.title}: không còn chỗ trong 14 ngày tới`)];
       notice = bad.length ? { bad: true, title: `${bad.length} việc không kịp hạn`, rows: bad.map((x) => h('li', { className: 'move' }, x)) } : null;
       toast(r.blocks.length ? `Đã xếp ${r.blocks.length} việc vào lịch` : 'Không có việc nào cần xếp');
       await load();
-    }) }, icon('calendar'), waiting.length ? 'Xếp lịch cho tôi' : 'Xếp lại từ đầu');
+    });
+    /** Xếp lại sẽ xóa các buổi đã qua giờ, nên hỏi đánh dấu trước để không mất kết quả. */
+    async function askThenSchedule() {
+      const late = await busy(auto, 'Đang kiểm tra…', () => api.get('/checkin'));
+      if (late?.length) openCheckinDialog(late, { onDone: handleCheckinDone, onSchedule: schedule });
+      else if (late) await schedule();
+    }
 
     const importTkb = h('button', { className: 'btn', onclick: () => openTimetableDialog({
       onSaved: async (res) => {

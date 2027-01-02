@@ -18,7 +18,7 @@ const PAGES = {
 const root = document.getElementById('root');
 let config = {};
 let user = null;
-let main, nav, nudgeBox;
+let main, nav, nudgeBox, account;
 
 const current = () => (location.hash.slice(1) in PAGES ? location.hash.slice(1) : 'lich');
 
@@ -32,7 +32,7 @@ async function show() {
   for (const a of nav.querySelectorAll('a')) a.hash === '#' + id ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   document.title = `${PAGES[id].label} · Hey! Deadline`;
   const box = h('div', {});
-  main.replaceChildren(nudgeBox, box);
+  main.replaceChildren(nudgeBox, box, account);
   try {
     await PAGES[id].render(box, { config, user, refreshBadge, refreshNudges });
   } catch (e) {
@@ -47,8 +47,15 @@ async function refreshBadge() {
   if (items.length) link.append(h('b', { 'aria-label': `${items.length} việc cần nhắc` }, String(items.length)));
 }
 
+function logout() {
+  session.clear();
+  leave();
+}
+
 function enter(u) {
   user = u;
+  // Trên điện thoại thanh điều hướng không đủ chỗ nên tên và nút đăng xuất nằm cuối trang.
+  account = h('div', { className: 'account' }, h('span', {}, `${u.name} · ${u.email}`), h('button', { type: 'button', className: 'btn', onclick: logout }, 'Đăng xuất'));
   if (!location.hash) history.replaceState(null, '', '#lich');
   main = h('main', { tabIndex: -1 });
   nudgeBox = h('div', { className: 'nudges', role: 'status' });
@@ -58,7 +65,7 @@ function enter(u) {
     h('div', { className: 'me' },
       h('strong', {}, u.name),
       h('span', {}, config.provider === 'local' ? 'Đang chạy trên máy này' : u.email),
-      h('button', { type: 'button', onclick: () => { session.clear(); leave(); } }, 'Đăng xuất')));
+      h('button', { type: 'button', onclick: logout }, 'Đăng xuất')));
   root.replaceChildren(h('div', { className: 'shell' }, nav, main));
   show();
   refreshBadge().catch(() => {});

@@ -25,8 +25,11 @@ export function checkinBanner(pending, { onStart }) {
     h('button', { type: 'button', className: 'btn primary slim', onclick: onStart }, 'Đánh dấu ngay'));
 }
 
-/** Hộp thoại hỏi lần lượt từng việc đã qua giờ. Tối đa 2 lần bấm cho mỗi việc. */
-export function openCheckinDialog(items, { onDone }) {
+/**
+ * Hộp thoại hỏi lần lượt từng việc đã qua giờ. Tối đa 2 lần bấm cho mỗi việc.
+ * Có onSchedule (mở từ nút Xếp lịch): hỏi xong hoặc bỏ qua thì xếp lịch luôn, bấm đóng thì không xếp.
+ */
+export function openCheckinDialog(items, { onDone, onSchedule }) {
   const queue = [...items];
   if (!queue.length) return;
 
@@ -39,19 +42,20 @@ export function openCheckinDialog(items, { onDone }) {
   const body = h('div', { className: 'ck-body' });
   const err = h('p', { className: 'error', role: 'alert' });
   const heading = h('h2', { id: 'ck-title' }, 'Đánh dấu kết quả');
-  const skipBtn = h('button', { type: 'button', className: 'btn quiet push', onclick: () => advance() }, 'Để sau');
+  const skipBtn = h('button', { type: 'button', className: 'btn quiet push', onclick: () => (onSchedule ? finish(true) : advance()) }, onSchedule ? 'Bỏ qua, xếp luôn' : 'Để sau');
   const closeBtn = h('button', { type: 'button', className: 'btn quiet', onclick: () => finish() }, 'Đóng');
 
-  const dlg = h('dialog', { className: 'ck-dialog', 'aria-labelledby': 'ck-title', onclose: () => dlg.remove(), onmousedown: (e) => e.target === dlg && !saving && finish() },
+  const dlg = h('dialog', { className: 'ck-dialog', 'aria-labelledby': 'ck-title', onclose: () => dlg.remove(), oncancel: (e) => { e.preventDefault(); if (!saving) finish(); }, onmousedown: (e) => e.target === dlg && !saving && finish() },
     h('div', { className: 'ck-wrap' },
       h('div', { className: 'top' }, heading, h('button', { type: 'button', className: 'icon', title: 'Đóng', 'aria-label': 'Đóng', onclick: () => !saving && finish() }, icon('close'))),
       body,
       err,
       h('footer', {}, skipBtn, closeBtn)));
 
-  function finish() {
+  function finish(schedule = false) {
     dlg.close();
-    if (summary.done || summary.rescheduled.length || summary.unplaced.length) {
+    if (schedule && onSchedule) onSchedule();
+    else if (summary.done || summary.rescheduled.length || summary.unplaced.length) {
       onDone?.(summary);
     }
   }
@@ -62,7 +66,7 @@ export function openCheckinDialog(items, { onDone }) {
     customMinVal = '';
     err.textContent = '';
     if (idx >= queue.length) {
-      finish();
+      finish(true);
       return;
     }
     render();
@@ -174,7 +178,7 @@ export function openCheckinDialog(items, { onDone }) {
   function render() {
     const item = queue[idx];
     heading.textContent = queue.length > 1 ? `Đánh dấu kết quả (${idx + 1}/${queue.length})` : 'Đánh dấu kết quả';
-    skipBtn.style.display = idx < queue.length - 1 ? '' : 'none';
+    skipBtn.style.display = onSchedule || idx < queue.length - 1 ? '' : 'none';
     skipBtn.disabled = saving;
     closeBtn.disabled = saving;
 
@@ -185,6 +189,7 @@ export function openCheckinDialog(items, { onDone }) {
     ];
 
     body.replaceChildren(...[
+      onSchedule && h('p', { className: 'ck-hint small' }, 'Đánh dấu xong, app xếp lịch ngay. Nếu bỏ qua, các buổi này không vào thống kê và không đánh dấu lại được.'),
       queue.length > 1 && h('div', { className: 'steps', 'aria-hidden': 'true' },
         queue.map((_, i) => h('i', { className: i < idx ? 'ok' : i === idx ? 'cur' : '' }))),
       h('div', { className: 'ck-card' },
