@@ -1,0 +1,28 @@
+# Stack 1 (thành viên B): S3 chứa tài liệu người dùng tải lên. B8 sẽ thêm Cognito vào file này.
+# Tên stack: hey-deadline-base
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Hey! Deadline - S3 tai lieu
+
+Resources:
+  DocsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      # Không đặt BucketName: CloudFormation tự thêm phần ngẫu nhiên nên tên không bao giờ trùng.
+      PublicAccessBlockConfiguration: # bucket luôn private, chỉ mở từng file bằng presigned URL
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      CorsConfiguration: # trình duyệt ở tên miền CloudFront được PUT thẳng file lên S3
+        CorsRules:
+          - AllowedMethods: [PUT, GET]
+            AllowedHeaders: ['*']
+            # '*' không làm lộ file: thiếu chữ ký trong presigned URL thì S3 vẫn trả 403.
+            # Không ghi tên miền CloudFront vì tên đó chỉ có sau khi dựng stack web.
+            AllowedOrigins: ['*']
+            MaxAge: 3000
+
+Outputs:
+  DocsBucket:
+    Description: Dat vao bien moi truong DOCS_BUCKET cua Lambda
+    Value: !Ref DocsBucket
