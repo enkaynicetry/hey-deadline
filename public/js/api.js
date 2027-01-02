@@ -25,7 +25,7 @@ async function call(method, url, body) {
     session.clear();
     dispatchEvent(new Event('app:logout'));
   }
-  throw Object.assign(new Error(data?.error || 'Máy chủ gặp lỗi. Hãy thử lại.'), { status: res.status });
+  throw Object.assign(new Error(data?.error || 'Máy chủ gặp lỗi. Hãy thử lại.'), { status: res.status, fromApi: Boolean(data) });
 }
 
 export const api = {

@@ -365,6 +365,8 @@ dialog footer .push { margin-right: auto; }
 .formside { display: grid; align-content: center; gap: 18px; padding: 32px clamp(20px, 6vw, 88px); }
 .formside form { display: grid; gap: 14px; max-width: 380px; width: 100%; }
 .formside .btn { min-height: 46px; }
+.formside strong { overflow-wrap: anywhere; }
+.formside .code { font-size: 22px; letter-spacing: .3em; font-variant-numeric: tabular-nums; }
 .link { justify-self: start; padding: 6px 0; border: 0; background: none; color: var(--board); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---------- Màn hình nhỏ ---------- */

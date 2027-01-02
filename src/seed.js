@@ -31,7 +31,7 @@ function sampleLogs(userId, today) {
 
 async function seed() {
   const { auth, db, storage } = require('./adapters');
-  const user = await auth.login(demoLogin).then((x) => x.user, async () => (await auth.register(data.user)).user);
+  const user = await auth.login(demoLogin).then((x) => x.user, async () => (await (auth.createConfirmed ?? auth.register)(data.user)).user);
   for (const kind of ['slot', 'task', 'block', 'doc', 'log']) {
     const old = await db.list(user.id, kind);
     if (kind === 'doc') await Promise.all(old.map((d) => storage.remove(d.fileKey)));

@@ -1,7 +1,7 @@
-# Stack 1 (thành viên B): S3 chứa tài liệu người dùng tải lên. B8 sẽ thêm Cognito vào file này.
+# Stack 1 (thành viên B): S3 chứa tài liệu người dùng tải lên và Cognito quản lý tài khoản.
 # Tên stack: hey-deadline-base
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Hey! Deadline - S3 tai lieu
+Description: Hey! Deadline - S3 tai lieu va Cognito
 
 Resources:
   DocsBucket:
@@ -22,7 +22,48 @@ Resources:
             AllowedOrigins: ['*']
             MaxAge: 3000
 
+  # Kho tài khoản: Cognito giữ mật khẩu, gửi mã xác nhận qua email và cấp token.
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub '${AWS::StackName}-users'
+      UsernameAttributes: [email] # đăng nhập bằng email
+      UsernameConfiguration: { CaseSensitive: false }
+      AutoVerifiedAttributes: [email] # tự gửi mã 6 số khi đăng ký
+      AccountRecoverySetting:
+        RecoveryMechanisms: [{ Name: verified_email, Priority: 1 }]
+      Policies:
+        PasswordPolicy: # giống câu "ít nhất 8 ký tự" trên giao diện
+          MinimumLength: 8
+          RequireLowercase: false
+          RequireUppercase: false
+          RequireNumbers: false
+          RequireSymbols: false
+      VerificationMessageTemplate:
+        DefaultEmailOption: CONFIRM_WITH_CODE
+        EmailSubject: Hey! Deadline - Verification code
+        # Chữ có dấu viết bằng mã HTML để không bị lỗi font khi đi qua CloudFormation.
+        EmailMessage: 'Ch&#224;o b&#7841;n,<br><br>M&#227; x&#225;c nh&#7853;n t&#224;i kho&#7843;n Hey! Deadline c&#7911;a b&#7841;n l&#224; <b>{####}</b>.<br>M&#227; c&#243; h&#7841;n 24 gi&#7901;. N&#7871;u b&#7841;n kh&#244;ng &#273;&#259;ng k&#253;, h&#227;y b&#7887; qua email n&#224;y.'
+
+  # "Ứng dụng" được phép dùng kho tài khoản. Không có secret nên không có gì để lộ.
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: web
+      UserPoolId: !Ref UserPool
+      GenerateSecret: false
+      ExplicitAuthFlows: [ALLOW_USER_PASSWORD_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      PreventUserExistenceErrors: ENABLED # sai email hay sai mật khẩu đều báo như nhau
+      IdTokenValidity: 12 # giờ, bằng thời hạn đăng nhập khi chạy local
+      TokenValidityUnits: { IdToken: hours }
+
 Outputs:
   DocsBucket:
     Description: Dat vao bien moi truong DOCS_BUCKET cua Lambda
     Value: !Ref DocsBucket
+  UserPoolId:
+    Description: Dat vao bien moi truong COGNITO_USER_POOL_ID cua Lambda
+    Value: !Ref UserPool
+  UserPoolClientId:
+    Description: Dat vao bien moi truong COGNITO_CLIENT_ID cua Lambda
+    Value: !Ref UserPoolClient
